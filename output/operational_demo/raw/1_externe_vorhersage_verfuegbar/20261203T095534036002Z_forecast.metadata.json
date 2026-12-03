@@ -1,0 +1,18 @@
+{
+  "url": "https://api.open-meteo.com/v1/forecast?latitude=33.424425&longitude=-111.92814&hourly=temperature_2m&hourly=relative_humidity_2m&hourly=shortwave_radiation&timezone=UTC&start_date=2026-12-03&end_date=2026-12-04",
+  "params": {
+    "latitude": 33.424425,
+    "longitude": -111.92814,
+    "hourly": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "shortwave_radiation"
+    ],
+    "timezone": "UTC",
+    "start_date": "2026-12-03",
+    "end_date": "2026-12-04"
+  },
+  "label": "forecast",
+  "retrieved_at": "2026-12-03T09:55:34.036002+00:00",
+  "sha256": "23f20911a0ed65710787b0307f3a0e39d9b757129c1f19e172f4c4e40c0551ca"
+}

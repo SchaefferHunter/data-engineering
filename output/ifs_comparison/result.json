@@ -1,0 +1,40 @@
+{
+  "site_id": "Fox",
+  "ifs_archive": "data/raw/open_meteo_ecmwf_ifs/Fox/20261203T092614403571Z.raw.json",
+  "ifs_archive_sha256": "0d12b1d7a4b65e6f5653621c6ebcf58bb303ebf0b82fe3b61f53558ae718a589",
+  "ifs_retrieved_at": "2026-12-03T09:26:14.403571+00:00",
+  "ifs_model": "ecmwf_ifs",
+  "common_period_utc": [
+    "2017-01-01T00:00:00+00:00",
+    "2018-01-01T06:00:00+00:00"
+  ],
+  "test_year": 2017,
+  "compared_target_hours": 8688,
+  "compared_target_days": 362,
+  "identical_target_hours_all_variants": true,
+  "excluded_target_days_ifs_window_incomplete": 3,
+  "parameters": {
+    "climatology": {
+      "archive_years": 5,
+      "seasonal_window_days": 30
+    },
+    "analog": {
+      "archive_years": 30,
+      "seasonal_window_days": 30,
+      "window_hours": 48,
+      "n_analogs": 10
+    }
+  },
+  "rmse_change_ifs_minus_era5_input": {
+    "air_temperature": 0.0597943579212159,
+    "relative_humidity": 0.34513715312052895,
+    "shortwave_radiation": 0.9752762339549435
+  },
+  "skill_analog_ifs_input_vs_climatology": {
+    "air_temperature": 0.1940700767177198,
+    "relative_humidity": 0.3618524903061001,
+    "shortwave_radiation": -0.009465883577796541
+  },
+  "mean_share_identical_analog_days": 0.4196132596685082,
+  "availability_note": "Rückblickender Archivabruf; die damalige Echtzeit-Verfügbarkeit der IFS-Werte ist dadurch nicht belegt."
+}

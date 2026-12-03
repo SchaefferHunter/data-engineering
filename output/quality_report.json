@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-03T09:02:55.804680+00:00",
+  "generated_at_utc": "2026-12-03T09:55:31.086286+00:00",
   "site_id": "Fox",
   "time_assumption": {
     "source_utc_offset_hours": -7,
@@ -2006,6 +2006,43 @@
       "analogs_per_issue": true,
       "analogs_before_cutoff": true,
       "analog_rmse_valid": true
+    }
+  },
+  "day_ahead_corpus": {
+    "parquet_path": "C:\\Uni\\DataEngineeringTest\\corpus\\day_ahead_corpus.parquet",
+    "manifest_path": "C:\\Uni\\DataEngineeringTest\\corpus\\day_ahead_corpus.manifest.json",
+    "parquet_sha256": "ac0401e6de34361f38ae8ccd4b5431a9442c9342fe4f90e84b52e2acfdb0b837",
+    "perfect_prog_note": "era5_* sind die primären Wetterfeatures; analog_*/climatology_* sind rückwirkend berechnete Ersatzprognosen.",
+    "rows": 2350896,
+    "missing_lag_values": {
+      "consumption_lag_168h": 24238,
+      "consumption_lag_336h": 46673,
+      "consumption_mean_4w_same_hour": 94693
+    },
+    "rows_without_target": 1793,
+    "rows_without_full_consumption_history": 94693,
+    "trainable_rows": 2255304,
+    "trainable_rows_by_split": {
+      "test": 1171058,
+      "train": 1084246
+    },
+    "non_trainable_breakdown": {
+      "startup_phase_first_672h": 90048,
+      "measurement_gaps_in_lag_sources_only": 4003,
+      "missing_target_only": 899,
+      "measurement_gaps_and_missing_target": 642,
+      "startup_rows_also_missing_target": 252
+    },
+    "analog_fallback_rows": 0,
+    "checks": {
+      "rows_match_reference": true,
+      "unique_building_target": true,
+      "issue_time_and_horizon": true,
+      "lags_available_at_issue_time": true,
+      "lags_match_independent_sql": true,
+      "era5_equals_weather_table": true,
+      "alternative_weather_complete": true,
+      "target_matches_energy": true
     }
   }
 }

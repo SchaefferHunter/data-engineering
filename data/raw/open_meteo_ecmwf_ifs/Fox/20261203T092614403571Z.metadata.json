@@ -1,0 +1,19 @@
+{
+  "site_id": "Fox",
+  "url": "https://archive-api.open-meteo.com/v1/archive?latitude=33.424425&longitude=-111.92814&start_date=2017-01-01&end_date=2018-01-01&hourly=temperature_2m&hourly=relative_humidity_2m&hourly=shortwave_radiation&models=ecmwf_ifs&timezone=UTC",
+  "params": {
+    "latitude": 33.424425,
+    "longitude": -111.92814,
+    "start_date": "2017-01-01",
+    "end_date": "2018-01-01",
+    "hourly": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "shortwave_radiation"
+    ],
+    "models": "ecmwf_ifs",
+    "timezone": "UTC"
+  },
+  "fetched_at": "2026-12-03T09:26:14.403571+00:00",
+  "sha256": "0d12b1d7a4b65e6f5653621c6ebcf58bb303ebf0b82fe3b61f53558ae718a589"
+}

@@ -1,0 +1,19 @@
+{
+  "url": "https://archive-api.open-meteo.com/v1/archive?latitude=33.424425&longitude=-111.92814&hourly=temperature_2m&hourly=relative_humidity_2m&hourly=shortwave_radiation&timezone=UTC&start_date=2026-11-30&end_date=2026-12-02&models=ecmwf_ifs",
+  "params": {
+    "latitude": 33.424425,
+    "longitude": -111.92814,
+    "hourly": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "shortwave_radiation"
+    ],
+    "timezone": "UTC",
+    "start_date": "2026-11-30",
+    "end_date": "2026-12-02",
+    "models": "ecmwf_ifs"
+  },
+  "label": "window_ecmwf_ifs",
+  "retrieved_at": "2026-12-03T09:33:01.205327+00:00",
+  "sha256": "01464e3c73893091ad88fba1118bff34ea204b75c9adae3fcaf83396ba7a16e5"
+}

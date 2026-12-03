@@ -35,31 +35,36 @@
 | Verfahren | air_temperature_mae | air_temperature_rmse | air_temperature_nrmse | relative_humidity_mae | relative_humidity_rmse | relative_humidity_nrmse | shortwave_radiation_mae | shortwave_radiation_rmse | shortwave_radiation_nrmse | score |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Klimatologie | 2.663 | 3.326 | 0.327 | 13.003 | 16.713 | 0.779 | 24.394 | 56.433 | 0.176 | 0.427 |
+| Persistenz (24 h) | 2.222 | 3.019 | 0.297 | 8.427 | 12.118 | 0.565 | 26.318 | 69.886 | 0.217 | 0.360 |
 | Analogverfahren | 2.007 | 2.615 | 0.257 | 7.388 | 10.212 | 0.476 | 24.354 | 55.585 | 0.173 | 0.302 |
 
-**Skill-Score** (1 − RMSE Analog / RMSE Klimatologie; > 0 bedeutet Mehrwert):
+Die **Persistenz (24 h)** wurde nachträglich als sehr einfache Vergleichsbasis ergänzt (letztes vollständiges 24-h-Fenster vor dem Prognosezeitpunkt, je lokaler Stunde). Sie beeinflusst die Parameterwahl nicht und ist kein Teil der produktiven Fallback-Hierarchie.
 
-| Temperatur | Luftfeuchte | Strahlung | Score (nRMSE) |
-|---|---|---|---|
-| +0.214 | +0.389 | +0.015 | +0.293 |
+**Skill-Scores** (1 − RMSE Verfahren / RMSE Referenz; > 0: Verfahren besser):
 
-Anteil der Testtage, an denen das Analogverfahren besser war: 77.0%
+| vergleich | air_temperature | relative_humidity | shortwave_radiation | score |
+|---|---|---|---|---|
+| analog vs. climatology | 0.214 | 0.389 | 0.015 | 0.293 |
+| analog vs. persistence | 0.134 | 0.157 | 0.205 | 0.160 |
+| persistence vs. climatology | 0.093 | 0.275 | -0.238 | 0.158 |
+
+Anteil der Testtage mit kleinerem Tages-Score: analog besser als climatology: 77.0%; analog besser als persistence: 61.6%; persistence besser als climatology: 66.3%
 
 ### RMSE nach Monat (2017)
-| Monat | air_temperature Analogverfahren | air_temperature Klimatologie | relative_humidity Analogverfahren | relative_humidity Klimatologie | shortwave_radiation Analogverfahren | shortwave_radiation Klimatologie |
-|---|---|---|---|---|---|---|
-| 1 | 2.15 | 3.09 | 11.21 | 23.75 | 65.63 | 79.93 |
-| 2 | 2.84 | 3.63 | 15.70 | 22.47 | 84.65 | 90.43 |
-| 3 | 2.94 | 4.05 | 11.93 | 13.72 | 68.75 | 49.68 |
-| 4 | 2.40 | 2.69 | 7.25 | 6.16 | 36.71 | 28.67 |
-| 5 | 3.83 | 4.30 | 8.27 | 11.11 | 40.60 | 41.80 |
-| 6 | 2.43 | 3.63 | 5.71 | 7.64 | 27.44 | 33.61 |
-| 7 | 2.34 | 3.10 | 11.14 | 21.03 | 83.03 | 88.29 |
-| 8 | 1.93 | 2.44 | 11.06 | 14.25 | 65.47 | 65.19 |
-| 9 | 2.33 | 3.13 | 8.75 | 13.44 | 48.37 | 48.80 |
-| 10 | 2.54 | 2.75 | 8.91 | 15.62 | 27.53 | 30.85 |
-| 11 | 2.24 | 3.51 | 7.94 | 15.55 | 39.04 | 36.23 |
-| 12 | 2.88 | 3.10 | 11.21 | 23.79 | 38.92 | 32.31 |
+| Monat | air_temperature Analogverfahren | air_temperature Klimatologie | air_temperature Persistenz (24 h) | relative_humidity Analogverfahren | relative_humidity Klimatologie | relative_humidity Persistenz (24 h) | shortwave_radiation Analogverfahren | shortwave_radiation Klimatologie | shortwave_radiation Persistenz (24 h) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 2.15 | 3.09 | 2.56 | 11.21 | 23.75 | 14.09 | 65.63 | 79.93 | 86.12 |
+| 2 | 2.84 | 3.63 | 3.40 | 15.70 | 22.47 | 18.67 | 84.65 | 90.43 | 110.32 |
+| 3 | 2.94 | 4.05 | 3.44 | 11.93 | 13.72 | 12.83 | 68.75 | 49.68 | 83.56 |
+| 4 | 2.40 | 2.69 | 3.34 | 7.25 | 6.16 | 8.07 | 36.71 | 28.67 | 44.00 |
+| 5 | 3.83 | 4.30 | 4.61 | 8.27 | 11.11 | 9.51 | 40.60 | 41.80 | 48.13 |
+| 6 | 2.43 | 3.63 | 2.33 | 5.71 | 7.64 | 5.66 | 27.44 | 33.61 | 30.74 |
+| 7 | 2.34 | 3.10 | 2.99 | 11.14 | 21.03 | 14.25 | 83.03 | 88.29 | 110.68 |
+| 8 | 1.93 | 2.44 | 2.39 | 11.06 | 14.25 | 14.40 | 65.47 | 65.19 | 87.22 |
+| 9 | 2.33 | 3.13 | 2.73 | 8.75 | 13.44 | 11.56 | 48.37 | 48.80 | 53.61 |
+| 10 | 2.54 | 2.75 | 2.35 | 8.91 | 15.62 | 9.27 | 27.53 | 30.85 | 21.90 |
+| 11 | 2.24 | 3.51 | 2.08 | 7.94 | 15.55 | 9.42 | 39.04 | 36.23 | 43.35 |
+| 12 | 2.88 | 3.10 | 3.08 | 11.21 | 23.79 | 12.45 | 38.92 | 32.31 | 45.54 |
 
 Diagramme: `validation_grid.png`, `test_rmse_by_horizon.png`, `test_rmse_by_month.png`, `test_skill.png`.
 

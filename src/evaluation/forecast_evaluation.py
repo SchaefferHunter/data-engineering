@@ -16,7 +16,10 @@ Kennzahlen je Variable v (e = Prognose - ERA5, über n Zielstunden):
     RMSE_v  = sqrt( 1/n * Summe e^2 )
     nRMSE_v = RMSE_v / sigma_v     (sigma_v: Std.-Abw. der 30-jährigen Referenzbasis)
     Score   = Mittelwert von nRMSE_v über die drei Variablen (Auswahlkriterium)
-    Skill_v = 1 - RMSE_v(Analog) / RMSE_v(Klimatologie)   (> 0: Analog besser)
+    Skill_v = 1 - RMSE_v(Verfahren) / RMSE_v(Referenz)   (> 0: Verfahren besser)
+
+Nachträglich ergänzt: 24-stündige saisonale Persistenz als zusätzliche,
+sehr einfache Vergleichsbasis (nur Testjahr; ändert keine Parameterwahl).
 """
 
 import json
@@ -33,6 +36,7 @@ import pandas as pd  # noqa: E402
 from src.config import FORECAST_GRID, FORECAST_PARAMS, TEST_YEAR, VALIDATION_YEAR  # noqa: E402
 from src.forecast.common import forecast_schedule, reference_basis, site_timezone  # noqa: E402
 from src.forecast.forecasts import build_forecasts  # noqa: E402
+from src.forecast.persistence import persistence_forecast  # noqa: E402
 from src.validation.weather_history import VARIABLES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +46,10 @@ LABELS = {
     "relative_humidity": "Rel. Luftfeuchte [%]",
     "shortwave_radiation": "Globalstrahlung [W/m²]",
 }
-METHOD_LABELS = {"climatology": "Klimatologie", "analog": "Analogverfahren"}
+METHOD_LABELS = {"climatology": "Klimatologie", "analog": "Analogverfahren",
+                 "persistence": "Persistenz (24 h)"}
+METHODS = ("climatology", "persistence", "analog")
+COMPARISONS = (("analog", "climatology"), ("analog", "persistence"), ("persistence", "climatology"))
 
 
 def load_inputs(db_path: Path, site_id: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -129,8 +136,9 @@ def grouped_rmse(frame: pd.DataFrame, by: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def daily_comparison(test: pd.DataFrame, sigma: dict) -> float:
-    """Anteil der Zieltage, an denen das Analogverfahren den kleineren Score hat."""
+def daily_comparison(test: pd.DataFrame, sigma: dict, better: str = "analog",
+                     reference: str = "climatology") -> float:
+    """Anteil der Zieltage, an denen `better` den kleineren Tages-Score hat als `reference`."""
     daily = {}
     for method, part in test.groupby("requested_method"):
         per_day = part.groupby("target_day").apply(
@@ -138,7 +146,7 @@ def daily_comparison(test: pd.DataFrame, sigma: dict) -> float:
             include_groups=False,
         )
         daily[method] = per_day
-    return float((daily["analog"] < daily["climatology"]).mean())
+    return float((daily[better] < daily[reference]).mean())
 
 
 def stored_matches_recomputed(db_path, site_id, recomputed: pd.DataFrame) -> bool:
@@ -159,7 +167,7 @@ def stored_matches_recomputed(db_path, site_id, recomputed: pd.DataFrame) -> boo
 
 
 def plot_all(grid, by_horizon, by_month, skill, output_dir: Path) -> None:
-    colors = {"climatology": "#7a7a7a", "analog": "#1f77b4"}
+    colors = {"climatology": "#7a7a7a", "analog": "#1f77b4", "persistence": "#ff7f0e"}
 
     fig, ax = plt.subplots(figsize=(8.5, 4))
     clim = grid.loc[grid["method"] == "climatology"]
@@ -182,7 +190,7 @@ def plot_all(grid, by_horizon, by_month, skill, output_dir: Path) -> None:
     ):
         fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
         for ax, v in zip(axes, VARIABLES):
-            for method in ("climatology", "analog"):
+            for method in METHODS:
                 part = frame.loc[frame["method"] == method]
                 ax.plot(part[by], part[v], "o-" if by == "target_month" else "-",
                         color=colors[method], label=METHOD_LABELS[method])
@@ -194,13 +202,17 @@ def plot_all(grid, by_horizon, by_month, skill, output_dir: Path) -> None:
         fig.savefig(output_dir / name, dpi=150)
         plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(6, 3.8))
-    names = [LABELS[v] for v in VARIABLES]
-    values = [skill[v] for v in VARIABLES]
-    ax.bar(names, values, color=["#1f77b4" if x > 0 else "#d62728" for x in values])
+    fig, ax = plt.subplots(figsize=(9, 4))
+    width = 0.27
+    for i, (better, reference) in enumerate(COMPARISONS):
+        values = [skill[(better, reference)][v] for v in VARIABLES]
+        positions = np.arange(len(VARIABLES)) + (i - 1) * width
+        ax.bar(positions, values, width, label=f"{METHOD_LABELS[better]} vs. {METHOD_LABELS[reference]}")
+    ax.set_xticks(np.arange(len(VARIABLES)), [LABELS[v] for v in VARIABLES])
     ax.axhline(0, color="black", linewidth=0.8)
-    ax.set(ylabel="Skill-Score (> 0: Analog besser)",
-           title=f"Testjahr {TEST_YEAR}: Mehrwert gegenüber Klimatologie")
+    ax.legend(fontsize=8)
+    ax.set(ylabel="Skill-Score (> 0: erstes Verfahren besser)",
+           title=f"Testjahr {TEST_YEAR}: Skill-Scores (Persistenz nachträglich ergänzt)")
     ax.grid(alpha=0.3, axis="y")
     fig.tight_layout()
     fig.savefig(output_dir / "test_skill.png", dpi=150)
@@ -252,17 +264,42 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     if test["is_fallback"].any():
         raise ValueError("Fallback im Testzeitraum: Vergleich nicht unter identischen Bedingungen")
 
+    # 2b) Persistenz – nachträglich ergänzter Vergleich, identische Zielstunden,
+    #     nur Werte vor dem Prognosezeitpunkt (siehe src/forecast/persistence.py)
+    _, all_targets = forecast_schedule(site_id)
+    persistence = persistence_forecast(
+        observations, all_targets.loc[all_targets["target_time"].isin(targets["analog"])]
+    )
+    if not persistence["available"].all():
+        raise ValueError("Persistenz: Quellstunden fehlen im Testzeitraum")
+    persistence_rows = persistence.drop(columns=["source_time", "available"]).assign(
+        site_id=site_id, requested_method="persistence", method="persistence", is_fallback=False)
+    test = pd.concat([test, with_errors(persistence_rows, truth, site_id)], ignore_index=True)
+    targets = {m: set(p["target_time"]) for m, p in test.groupby("requested_method")}
+    if not targets["persistence"] == targets["analog"] == targets["climatology"]:
+        raise ValueError("Verfahren werden nicht auf identischen Zielstunden verglichen")
+
     overall = pd.DataFrame([
         {"method": m, **metrics(test.loc[test["requested_method"] == m], sigma)}
-        for m in ("climatology", "analog")
+        for m in METHODS
     ])
     rmse = overall.set_index("method")
-    skill = {v: float(1 - rmse.loc["analog", f"{v}_rmse"] / rmse.loc["climatology", f"{v}_rmse"])
-             for v in VARIABLES}
-    skill["score"] = float(1 - rmse.loc["analog", "score"] / rmse.loc["climatology", "score"])
+    skill = {}
+    for better, reference in COMPARISONS:
+        skill[(better, reference)] = {
+            v: float(1 - rmse.loc[better, f"{v}_rmse"] / rmse.loc[reference, f"{v}_rmse"])
+            for v in VARIABLES
+        }
+        skill[(better, reference)]["score"] = float(
+            1 - rmse.loc[better, "score"] / rmse.loc[reference, "score"])
+    skill_table = pd.DataFrame([
+        {"vergleich": f"{better} vs. {reference}", **values}
+        for (better, reference), values in skill.items()
+    ])
     by_horizon = grouped_rmse(test, "horizon_hours")
     by_month = grouped_rmse(test, "target_month")
-    share_days_analog_better = daily_comparison(test, sigma)
+    share_days = {f"{b}_better_than_{r}": daily_comparison(test, sigma, b, r) for b, r in COMPARISONS}
+    share_days_analog_better = share_days["analog_better_than_climatology"]
 
     # 3) Konsistenz mit den in main.py gespeicherten Prognosen
     config_matches = selected == FORECAST_PARAMS
@@ -278,6 +315,7 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     overall.to_csv(output_dir / "test_overall.csv", index=False)
     by_horizon.to_csv(output_dir / "test_rmse_by_horizon.csv", index=False)
     by_month.to_csv(output_dir / "test_rmse_by_month.csv", index=False)
+    skill_table.to_csv(output_dir / "test_skill.csv", index=False)
     plot_all(grid, by_horizon, by_month, skill, output_dir)
 
     result = {
@@ -290,16 +328,19 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
         "config_matches_selection": config_matches,
         "stored_forecasts_match_recomputation": stored_ok,
         "test_target_hours_per_method": len(targets["analog"]),
-        "skill": skill,
+        "skill": {f"{b}_vs_{r}": values for (b, r), values in skill.items()},
         "share_days_analog_better": share_days_analog_better,
+        "share_days": share_days,
+        "persistence_note": "Persistenz nachträglich ergänzt; nur Testjahr; "
+                            "nicht Teil der produktiven Fallback-Hierarchie",
     }
     (output_dir / "selected_parameters.json").write_text(
         json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    write_summary(output_dir, result, grid, overall, by_month)
+    write_summary(output_dir, result, grid, overall, by_month, skill_table)
     return result
 
 
-def write_summary(output_dir: Path, result: dict, grid, overall, by_month) -> None:
+def write_summary(output_dir: Path, result: dict, grid, overall, by_month, skill_table) -> None:
     show = overall.copy()
     show.insert(0, "Verfahren", show.pop("method").map(METHOD_LABELS))
     grid_show = grid[["method", "archive_years", "n_analogs", "score",
@@ -338,14 +379,18 @@ def write_summary(output_dir: Path, result: dict, grid, overall, by_month) -> No
         f"## Test {result['test_year']} (unabhängige Evaluation)",
         table(show),
         "",
-        "**Skill-Score** (1 − RMSE Analog / RMSE Klimatologie; > 0 bedeutet Mehrwert):",
+        "Die **Persistenz (24 h)** wurde nachträglich als sehr einfache Vergleichsbasis "
+        "ergänzt (letztes vollständiges 24-h-Fenster vor dem Prognosezeitpunkt, je lokaler "
+        "Stunde). Sie beeinflusst die Parameterwahl nicht und ist kein Teil der produktiven "
+        "Fallback-Hierarchie.",
         "",
-        "| Temperatur | Luftfeuchte | Strahlung | Score (nRMSE) |",
-        "|---|---|---|---|",
-        "| " + " | ".join(f"{result['skill'][k]:+.3f}" for k in [*VARIABLES, "score"]) + " |",
+        "**Skill-Scores** (1 − RMSE Verfahren / RMSE Referenz; > 0: Verfahren besser):",
         "",
-        f"Anteil der Testtage, an denen das Analogverfahren besser war: "
-        f"{result['share_days_analog_better']:.1%}",
+        table(skill_table),
+        "",
+        "Anteil der Testtage mit kleinerem Tages-Score: " + "; ".join(
+            f"{k.replace('_better_than_', ' besser als ')}: {v:.1%}"
+            for k, v in result["share_days"].items()),
         "",
         f"### RMSE nach Monat ({result['test_year']})",
         table(month.reset_index().rename(columns={"target_month": "Monat"}), 2),

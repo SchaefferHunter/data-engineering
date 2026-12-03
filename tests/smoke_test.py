@@ -204,6 +204,19 @@ def weather_forecast_part(sites, buildings, energy):
         # Bestehende Korpuserstellung unverändert (Export mit/ohne Prognosen)
         assert export_parquet(target)["sha256"] == export_parquet(without)["sha256"]
 
+        # Finaler Day-Ahead-Korpus; Referenzexport bleibt byte-identisch
+        from src.load.day_ahead_export import COLUMN_ROLES, export_day_ahead_corpus
+        training = target.parent / "training_corpus.parquet"
+        reference_hash = sha256(training)
+        day_ahead = export_day_ahead_corpus(target, training)
+        assert sha256(training) == reference_hash
+        assert day_ahead["rows"] == EXPECTED_HOURS and all(day_ahead["checks"].values())
+        assert day_ahead["missing_lag_values"]["consumption_lag_168h"] >= 168   # erste Woche
+        columns = pd.read_parquet(day_ahead["path"]).columns
+        assert set(columns) == {c for cols in COLUMN_ROLES.values() for c in cols}
+        assert {"era5_air_temperature", "analog_air_temperature"} <= set(columns)
+        assert "air_temperature" not in columns     # primär/alternativ eindeutig benannt
+
         # Fehlerhafte Prognose: veröffentlichte DB bleibt unverändert
         before = sha256(target)
         broken = forecasts.copy()

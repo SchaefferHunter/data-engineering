@@ -22,8 +22,10 @@ from time import perf_counter
 import pandas as pd
 
 from src.config import FORECAST_PARAMS, SITE_CONFIG, study_window_utc
+from src.extract.open_meteo import verify_weather_archive
 from src.extract.open_meteo_history import HISTORY_ROOT
 from src.forecast.forecasts import build_forecasts
+from src.load.day_ahead_export import export_day_ahead_corpus
 from src.load.export import export_parquet
 from src.load.pipeline import rebuild_database
 from src.transform.buildings import transform_buildings
@@ -70,23 +72,7 @@ def git_state() -> dict:
 
 def check_archive(raw_path: Path, site_id: str) -> None:
     """Archiv-Prüfsumme und die für unsere Transformation wichtigen Parameter prüfen."""
-    if not raw_path.name.endswith(".raw.json") or not raw_path.is_file():
-        raise ValueError(f"Keine archivierte Open-Meteo-Rohdatei: {raw_path}")
-
-    metadata_path = raw_path.with_name(
-        raw_path.name.replace(".raw.json", ".metadata.json")
-    )
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-
-    digest = hashlib.sha256(raw_path.read_bytes()).hexdigest()
-    if digest != metadata["sha256"]:
-        raise ValueError("SHA-256-Prüfsumme der Wetter-Rohdaten stimmt nicht.")
-    if metadata["site_id"] != site_id:
-        raise ValueError("Standort im Wetterarchiv stimmt nicht mit --site überein.")
-
-    params = metadata["params"]
-    if params.get("timezone") != "UTC" or params.get("models") != "era5":
-        raise ValueError("Wetterarchiv muss ERA5-Daten mit UTC-Zeitstempeln enthalten.")
+    verify_weather_archive(raw_path, site_id)  # ERA5, UTC, Standort, SHA-256
 
 
 def prepare(site_id: str, raw_path: Path) -> dict:
@@ -252,10 +238,21 @@ def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     log.info("Parquet exportiert: %d Zeilen, Split %s, sha256=%s",
              export_result["rows"], export_result["split_counts"], export_result["sha256"])
 
+    # Finaler Day-Ahead-Korpus; der Referenzexport bleibt unverändert
+    day_ahead = export_day_ahead_corpus(
+        db_path, Path(export_result["path"]), provenance=provenance
+    )
+    log.info(
+        "Day-Ahead-Korpus: %d Zeilen, trainierbar %d, fehlende Lags %s, sha256=%s",
+        day_ahead["rows"], day_ahead["trainable_rows"], day_ahead["missing_lag_values"],
+        day_ahead["sha256"],
+    )
+
     quality_report = create_quality_report(
         db_path, data["selection"], data["quality"], data["coverage"], export_result,
         weather_history=history_summary,
         weather_forecast=forecast_summary,
+        day_ahead_corpus=day_ahead,
     )
     log.info("Qualitätsbericht: %s", quality_report)
     log.info("Lauf erfolgreich in %.1f s", perf_counter() - started)

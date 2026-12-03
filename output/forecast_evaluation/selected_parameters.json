@@ -24,10 +24,30 @@
   "stored_forecasts_match_recomputation": true,
   "test_target_hours_per_method": 8760,
   "skill": {
-    "air_temperature": 0.2138805434043236,
-    "relative_humidity": 0.38897135313264475,
-    "shortwave_radiation": 0.015021521052753783,
-    "score": 0.2930543615845548
+    "analog_vs_climatology": {
+      "air_temperature": 0.2138805434043236,
+      "relative_humidity": 0.38897135313264475,
+      "shortwave_radiation": 0.015021521052753783,
+      "score": 0.2930543615845548
+    },
+    "analog_vs_persistence": {
+      "air_temperature": 0.13374643827056032,
+      "relative_humidity": 0.1572521122831011,
+      "shortwave_radiation": 0.20463409577978398,
+      "score": 0.16034026170750948
+    },
+    "persistence_vs_climatology": {
+      "air_temperature": 0.0925065231175255,
+      "relative_humidity": 0.2749567744124495,
+      "shortwave_radiation": -0.23839665960150525,
+      "score": 0.15805700074047735
+    }
   },
-  "share_days_analog_better": 0.7698630136986301
+  "share_days_analog_better": 0.7698630136986301,
+  "share_days": {
+    "analog_better_than_climatology": 0.7698630136986301,
+    "analog_better_than_persistence": 0.6164383561643836,
+    "persistence_better_than_climatology": 0.663013698630137
+  },
+  "persistence_note": "Persistenz nachträglich ergänzt; nur Testjahr; nicht Teil der produktiven Fallback-Hierarchie"
 }

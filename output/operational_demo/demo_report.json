@@ -1,0 +1,186 @@
+{
+  "generated_at_utc": "2026-12-03T09:55:33.109551+00:00",
+  "issue_time_utc": "2026-12-02T19:00:00+00:00",
+  "note": "Nur Datenbereitstellung, keine Lastprognose. Echte Abrufe zeigen die grundsätzliche Verfügbarkeit; Ausfälle sind simuliert. Szenarien 1-5 im Demonstrationsmodus (Abruf nach dem Prognosezeitpunkt, gekennzeichnet); 1b im operativen Modus.",
+  "live_availability": {
+    "era5": {
+      "last_valid_hour_utc": "2026-11-27T23:00:00+00:00",
+      "delay_hours_vs_now": 130.9
+    },
+    "ecmwf_ifs": {
+      "last_valid_hour_utc": "2026-12-03T23:00:00+00:00",
+      "delay_hours_vs_now": -13.1
+    }
+  },
+  "scenarios": {
+    "1_externe_vorhersage_verfuegbar": {
+      "status": "bereitgestellt",
+      "site_id": "Fox",
+      "issue_time_utc": "2026-12-02T19:00:00+00:00",
+      "retrieved_at_utc": "2026-12-03T09:55:33.109551+00:00",
+      "method": "external_forecast",
+      "source": "Open-Meteo Forecast-API",
+      "weather_model": "best_match",
+      "observation_model": null,
+      "mode": "demonstration",
+      "fallback_reasons": [],
+      "notes": [
+        "Externe Vorhersage: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig."
+      ],
+      "first_target_utc": "2026-12-03T07:00:00+00:00",
+      "last_target_utc": "2026-12-04T06:00:00+00:00",
+      "target_hours": 24,
+      "archived_responses": [
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/1_externe_vorhersage_verfuegbar/20261203T095534036002Z_forecast.raw.json"
+      ],
+      "values_mean": {
+        "air_temperature": 13.32,
+        "relative_humidity": 82.46,
+        "shortwave_radiation": 136.88
+      }
+    },
+    "2_vorhersage_aus_vergangenheitsdaten_ifs": {
+      "status": "bereitgestellt",
+      "site_id": "Fox",
+      "issue_time_utc": "2026-12-02T19:00:00+00:00",
+      "retrieved_at_utc": "2026-12-03T09:55:33.109551+00:00",
+      "method": "analog",
+      "source": "Analogverfahren (Suchfenster ecmwf_ifs, Referenz ERA5)",
+      "weather_model": "era5_reference",
+      "observation_model": "ecmwf_ifs",
+      "mode": "demonstration",
+      "fallback_reasons": [
+        "Externe Vorhersage nicht verfügbar: ConnectionError: simulierter Ausfall der Schnittstelle",
+        "Suchfenster era5 unvollständig: 48 von 48 Stunden fehlen oder sind unvollständig"
+      ],
+      "notes": [
+        "Externe Vorhersage: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster era5: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster ecmwf_ifs: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig."
+      ],
+      "first_target_utc": "2026-12-03T07:00:00+00:00",
+      "last_target_utc": "2026-12-04T06:00:00+00:00",
+      "target_hours": 24,
+      "archived_responses": [
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/2_vorhersage_aus_vergangenheitsdaten_ifs/20261203T095534284154Z_window_era5.raw.json",
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/2_vorhersage_aus_vergangenheitsdaten_ifs/20261203T095534395994Z_window_ecmwf_ifs.raw.json"
+      ],
+      "values_mean": {
+        "air_temperature": 13.49,
+        "relative_humidity": 69.7,
+        "shortwave_radiation": 118.61
+      }
+    },
+    "3_keine_api_klimatologie": {
+      "status": "bereitgestellt",
+      "site_id": "Fox",
+      "issue_time_utc": "2026-12-02T19:00:00+00:00",
+      "retrieved_at_utc": "2026-12-03T09:55:33.109551+00:00",
+      "method": "climatology",
+      "source": "Historische Klimatologie (lokal)",
+      "weather_model": "era5_reference",
+      "observation_model": null,
+      "mode": "demonstration",
+      "fallback_reasons": [
+        "Externe Vorhersage nicht verfügbar: ConnectionError: simulierter Ausfall der Schnittstelle",
+        "Suchfenster era5 nicht verfügbar: Timeout: simulierte Zeitüberschreitung",
+        "Suchfenster ecmwf_ifs nicht verfügbar: Timeout: simulierte Zeitüberschreitung"
+      ],
+      "notes": [
+        "Externe Vorhersage: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster era5: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster ecmwf_ifs: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig."
+      ],
+      "first_target_utc": "2026-12-03T07:00:00+00:00",
+      "last_target_utc": "2026-12-04T06:00:00+00:00",
+      "target_hours": 24,
+      "archived_responses": [],
+      "values_mean": {
+        "air_temperature": 13.91,
+        "relative_humidity": 47.57,
+        "shortwave_radiation": 142.29
+      }
+    },
+    "4_fehlerhafte_api_antwort": {
+      "status": "bereitgestellt",
+      "site_id": "Fox",
+      "issue_time_utc": "2026-12-02T19:00:00+00:00",
+      "retrieved_at_utc": "2026-12-03T09:55:33.109551+00:00",
+      "method": "analog",
+      "source": "Analogverfahren (Suchfenster ecmwf_ifs, Referenz ERA5)",
+      "weather_model": "era5_reference",
+      "observation_model": "ecmwf_ifs",
+      "mode": "demonstration",
+      "fallback_reasons": [
+        "Externe Vorhersage unvollständig: 8 von 24 Stunden fehlen oder sind unvollständig",
+        "Suchfenster era5 unvollständig: 48 von 48 Stunden fehlen oder sind unvollständig"
+      ],
+      "notes": [
+        "Externe Vorhersage: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster era5: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig.",
+        "Suchfenster ecmwf_ifs: Abruf 14.9 h nach dem Prognosezeitpunkt – nur Demonstration, im operativen Modus nicht zulässig."
+      ],
+      "first_target_utc": "2026-12-03T07:00:00+00:00",
+      "last_target_utc": "2026-12-04T06:00:00+00:00",
+      "target_hours": 24,
+      "archived_responses": [
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/4_fehlerhafte_api_antwort/20261203T095535017455Z_forecast.raw.json",
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/4_fehlerhafte_api_antwort/20261203T095535171826Z_window_era5.raw.json",
+        "C:/Uni/DataEngineeringTest/output/operational_demo/raw/4_fehlerhafte_api_antwort/20261203T095535302882Z_window_ecmwf_ifs.raw.json"
+      ],
+      "values_mean": {
+        "air_temperature": 13.49,
+        "relative_humidity": 69.7,
+        "shortwave_radiation": 118.61
+      }
+    },
+    "5_fehlerhafte_referenzbasis_abbruch": {
+      "status": "kontrollierter Abbruch",
+      "error": "Keine gültigen Wetterdaten bereitstellbar: Externe Vorhersage nicht verfügbar: ConnectionError: simulierter Ausfall der Schnittstelle | Suchfenster era5 nicht verfügbar: ConnectionError: simulierter Ausfall der Schnittstelle | Suchfenster ecmwf_ifs nicht verfügbar: ConnectionError: simulierter Ausfall der Schnittstelle | Klimatologie nicht ausführbar: ValueError: Referenzbasis enthält fehlende Werte"
+    },
+    "1b_operativer_modus_verspaeteter_abruf": {
+      "status": "bereitgestellt",
+      "site_id": "Fox",
+      "issue_time_utc": "2026-12-02T19:00:00+00:00",
+      "retrieved_at_utc": "2026-12-03T09:55:33.109551+00:00",
+      "method": "climatology",
+      "source": "Historische Klimatologie (lokal)",
+      "weather_model": "era5_reference",
+      "observation_model": null,
+      "mode": "operational",
+      "fallback_reasons": [
+        "Externe Vorhersage: Abruf 14.9 h nach dem Prognosezeitpunkt, frühere Verfügbarkeit nicht nachgewiesen – als nicht verfügbar behandelt",
+        "Suchfenster era5: Abruf 14.9 h nach dem Prognosezeitpunkt, frühere Verfügbarkeit nicht nachgewiesen – als nicht verfügbar behandelt",
+        "Suchfenster ecmwf_ifs: Abruf 14.9 h nach dem Prognosezeitpunkt, frühere Verfügbarkeit nicht nachgewiesen – als nicht verfügbar behandelt"
+      ],
+      "notes": [],
+      "first_target_utc": "2026-12-03T07:00:00+00:00",
+      "last_target_utc": "2026-12-04T06:00:00+00:00",
+      "target_hours": 24,
+      "archived_responses": [],
+      "values_mean": {
+        "air_temperature": 13.91,
+        "relative_humidity": 47.57,
+        "shortwave_radiation": 142.29
+      }
+    },
+    "6_wetterunabhaengiger_feature_satz": {
+      "status": "bereitgestellt",
+      "features": [
+        "primaryspaceusage",
+        "sqm",
+        "local_hour",
+        "local_weekday",
+        "is_weekend",
+        "is_holiday",
+        "consumption_lag_168h",
+        "consumption_lag_336h",
+        "consumption_mean_4w_same_hour"
+      ],
+      "rows_total": 2350896,
+      "rows_trainable": 2255304,
+      "missing_values_in_trainable_features": 0,
+      "contains_weather_columns": false
+    }
+  }
+}

@@ -2,9 +2,17 @@
 
 Aufruf im Projektverzeichnis: python -m tests.run_all
 Bricht beim ersten fehlgeschlagenen Test mit Fehlermeldung ab.
+Kein Test benötigt eine funktionierende externe API.
 """
 
-from tests import smoke_test, test_units, test_weather_forecast, test_weather_history
+from tests import (
+    smoke_test,
+    test_day_ahead,
+    test_operational,
+    test_units,
+    test_weather_forecast,
+    test_weather_history,
+)
 
 
 def main() -> None:
@@ -15,13 +23,15 @@ def main() -> None:
         test()
         print("OK:", test.__name__)
 
-    history_count = test_weather_history.run()
-    forecast_count = test_weather_forecast.run()
+    counts = {
+        "Wetterhistorie": test_weather_history.run(),
+        "Ersatzprognose": test_weather_forecast.run(),
+        "Verbrauchsfeatures/Persistenz/Abruf": test_day_ahead.run(),
+        "Fallback-Steuerung": test_operational.run(),
+    }
     smoke_test.main()
-    print(
-        f"Alle Tests erfolgreich: {len(unit_tests)} Unit-Tests, "
-        f"{history_count} Wetterhistorie-Tests, {forecast_count} Ersatzprognose-Tests, Smoke-Test"
-    )
+    details = ", ".join(f"{n} {name}-Tests" for name, n in counts.items())
+    print(f"Alle Tests erfolgreich: {len(unit_tests)} Unit-Tests, {details}, Smoke-Test")
 
 
 if __name__ == "__main__":

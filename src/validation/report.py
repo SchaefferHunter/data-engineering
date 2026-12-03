@@ -27,6 +27,7 @@ def create_quality_report(
     output_path: Path | None = None,
     weather_history: dict | None = None,
     weather_forecast: dict | None = None,
+    day_ahead_corpus: dict | None = None,
 ) -> dict:
     """Erzeugt output/quality_report.json nach einem erfolgreichen Export."""
     db_path = Path(db_path).resolve()
@@ -245,6 +246,19 @@ def create_quality_report(
             **weather_forecast,
         }
 
+    if day_ahead_corpus is not None:
+        if int(day_ahead_corpus["rows"]) != energy_rows:
+            raise ValueError("day_ahead_corpus: Zeilenzahl weicht vom Stromverbrauch ab.")
+        report["day_ahead_corpus"] = {
+            "parquet_path": day_ahead_corpus["path"],
+            "manifest_path": day_ahead_corpus["manifest_path"],
+            "parquet_sha256": day_ahead_corpus["sha256"],
+            "perfect_prog_note": "era5_* sind die primären Wetterfeatures; analog_*/climatology_* "
+                                 "sind rückwirkend berechnete Ersatzprognosen.",
+            **{k: v for k, v in day_ahead_corpus.items()
+               if k not in ("path", "manifest_path", "sha256")},
+        }
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = output_path.with_name(f".{output_path.stem}.{uuid4().hex}.tmp.json")
     try:
@@ -269,5 +283,8 @@ def create_quality_report(
         ),
         "weather_forecast_rows": (
             report["weather_forecast"]["rows_in_database"] if weather_forecast else None
+        ),
+        "day_ahead_trainable_rows": (
+            day_ahead_corpus["trainable_rows"] if day_ahead_corpus else None
         ),
     }
