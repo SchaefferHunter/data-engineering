@@ -14,6 +14,7 @@ from src.load.buildings import load_buildings
 from src.load.energy import load_energy
 from src.load.weather import load_weather
 from src.load.weather_history import load_weather_history
+from src.load.weather_forecast import load_weather_forecast
 
 
 def _new_staging_path(target: Path) -> Path:
@@ -94,6 +95,7 @@ def _populate_and_verify(
     *,
     with_constraints: bool,
     weather_history: pd.DataFrame | None = None,
+    weather_forecast: tuple[pd.DataFrame, pd.DataFrame] | None = None,
 ) -> dict[str, int]:
     create_database(stage, with_constraints=with_constraints)
     load_sites(stage, sites)
@@ -102,6 +104,8 @@ def _populate_and_verify(
     load_weather(stage, weather)
     if weather_history is not None:
         load_weather_history(stage, weather_history)
+    if weather_forecast is not None:
+        load_weather_forecast(stage, *weather_forecast)
 
     con = duckdb.connect(str(stage))
     try:
@@ -116,6 +120,10 @@ def _populate_and_verify(
         if weather_history is not None:
             tables.append("weather_history")
             expected["weather_history"] = len(weather_history)
+        if weather_forecast is not None:
+            tables += ["weather_forecast", "weather_forecast_analogs"]
+            expected["weather_forecast"] = len(weather_forecast[0])
+            expected["weather_forecast_analogs"] = len(weather_forecast[1])
         counts = {
             name: con.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
             for name in tables
@@ -153,8 +161,11 @@ def rebuild_database(
     target_path: Path | None = None,
     with_constraints: bool = True,
     weather_history: pd.DataFrame | None = None,
+    weather_forecast: tuple[pd.DataFrame, pd.DataFrame] | None = None,
 ) -> dict[str, int]:
     """Nur nach komplett erfolgreichem Neuaufbau die bisherige DB ersetzen.
+
+    weather_forecast: optional (Prognosen, gewählte Analoge), bereits validiert.
 
     weather_history: optionale, validierte ERA5-Historie. Sie wird in
     dieselbe Stagingdatei geladen und mit veröffentlicht; ein Fehler darin
@@ -174,6 +185,7 @@ def rebuild_database(
             stage, sites, buildings, energy_trimmed, weather_trimmed,
             with_constraints=with_constraints,
             weather_history=weather_history,
+            weather_forecast=weather_forecast,
         )
         # Keine DB-Verbindungen mehr offen halten; auch nicht auf target.
         # Bei Fehlschlag (z. B. Windows-Dateisperre) bleibt target unverändert.

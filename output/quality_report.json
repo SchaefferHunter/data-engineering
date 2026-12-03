@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-03T08:35:51.113071+00:00",
+  "generated_at_utc": "2026-12-03T09:02:55.804680+00:00",
   "site_id": "Fox",
   "time_assumption": {
     "source_utc_offset_hours": -7,
@@ -1931,5 +1931,81 @@
       "no_overlap_with_corpus": true
     },
     "archives_verified": 30
+  },
+  "weather_forecast": {
+    "purpose": "Ersatzwetterprognosen; bewertet wird nur die Wetterqualität, keine Lastprognose",
+    "observation_note": "Vergangene ERA5-Werte simulieren zeitnah verfügbare Beobachtungen; ERA5 ist operativ nicht sofort verfügbar.",
+    "rows_in_database": 35088,
+    "analog_rows_in_database": 7310,
+    "cutoff_utc": "2015-12-31T19:00:00+00:00",
+    "issues": 731,
+    "target_hours_per_method": 17544,
+    "fallback_issues": 0,
+    "climatology_reference": {
+      "first_local_day": "2011-01-01",
+      "last_local_day": "2015-12-30",
+      "hours": 43800
+    },
+    "analog_reference": {
+      "first_local_day": "1986-01-01",
+      "last_local_day": "2015-12-30",
+      "hours": 262944
+    },
+    "standardization": {
+      "air_temperature": {
+        "mean": 23.36176828526226,
+        "std": 10.176034882327677
+      },
+      "relative_humidity": {
+        "mean": 35.142524644030665,
+        "std": 21.458779796505336
+      },
+      "shortwave_radiation": {
+        "mean": 243.53951411707436,
+        "std": 321.3499899878658
+      }
+    },
+    "params": {
+      "climatology": {
+        "archive_years": 5,
+        "seasonal_window_days": 30
+      },
+      "analog": {
+        "archive_years": 30,
+        "seasonal_window_days": 30,
+        "window_hours": 48,
+        "n_analogs": 10
+      }
+    },
+    "mode": "regular",
+    "rows": {
+      "climatology": 17544,
+      "analog": 17544
+    },
+    "analog_rows": 7310,
+    "latest_analog_target_utc": "2015-12-20T06:00:00+00:00",
+    "checks": {
+      "both_methods_present": true,
+      "site_reference": true,
+      "climatology_unique_keys": true,
+      "climatology_target_grid": true,
+      "climatology_24h_per_issue": true,
+      "climatology_issue_time_and_horizon": true,
+      "analog_unique_keys": true,
+      "analog_target_grid": true,
+      "analog_24h_per_issue": true,
+      "analog_issue_time_and_horizon": true,
+      "identical_target_hours": true,
+      "finite_values": true,
+      "humidity_0_to_100": true,
+      "radiation_non_negative": true,
+      "climatology_labels": true,
+      "analog_labels": true,
+      "fallback_equals_climatology": true,
+      "fallback_matches_mode": true,
+      "analogs_per_issue": true,
+      "analogs_before_cutoff": true,
+      "analog_rmse_valid": true
+    }
   }
 }

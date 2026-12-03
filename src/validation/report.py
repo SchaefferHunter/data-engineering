@@ -26,6 +26,7 @@ def create_quality_report(
     *,
     output_path: Path | None = None,
     weather_history: dict | None = None,
+    weather_forecast: dict | None = None,
 ) -> dict:
     """Erzeugt output/quality_report.json nach einem erfolgreichen Export."""
     db_path = Path(db_path).resolve()
@@ -226,6 +227,24 @@ def create_quality_report(
             **weather_history,
         }
 
+    if weather_forecast is not None:
+        with duckdb.connect(str(db_path), read_only=True) as con:
+            forecast_rows = con.execute("SELECT COUNT(*) FROM weather_forecast").fetchone()[0]
+            analog_rows = con.execute("SELECT COUNT(*) FROM weather_forecast_analogs").fetchone()[0]
+        if forecast_rows != sum(weather_forecast["rows"].values()) or (
+            analog_rows != weather_forecast["analog_rows"]
+        ):
+            raise ValueError("weather_forecast: Zeilenzahl in der Datenbank weicht ab.")
+        report["weather_forecast"] = {
+            "purpose": "Ersatzwetterprognosen; bewertet wird nur die Wetterqualität, "
+                       "keine Lastprognose",
+            "observation_note": "Vergangene ERA5-Werte simulieren zeitnah verfügbare "
+                                "Beobachtungen; ERA5 ist operativ nicht sofort verfügbar.",
+            "rows_in_database": int(forecast_rows),
+            "analog_rows_in_database": int(analog_rows),
+            **weather_forecast,
+        }
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = output_path.with_name(f".{output_path.stem}.{uuid4().hex}.tmp.json")
     try:
@@ -247,5 +266,8 @@ def create_quality_report(
         "buildings_with_long_zero_runs": len(long_zero_buildings),
         "weather_history_rows": (
             report["weather_history"]["rows_in_database"] if weather_history else None
+        ),
+        "weather_forecast_rows": (
+            report["weather_forecast"]["rows_in_database"] if weather_forecast else None
         ),
     }

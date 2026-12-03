@@ -74,6 +74,7 @@ def main():
         print("OK: Neuaufbau erfolgreich; Abbruch erhält alte DB und entfernt Staging")
 
     weather_history_part(sites, buildings, energy, weather)
+    weather_forecast_part(sites, buildings, energy)
 
 
 def sha256(path: Path) -> str:
@@ -153,6 +154,73 @@ def weather_history_part(sites, buildings, energy, weather):
         print(
             f"OK: Wetterhistorie {hours} Zeilen, Schema/PK/FK korrekt, Export unverändert, "
             "fehlerhafte Historie lässt veröffentlichte DB unverändert"
+        )
+
+
+def weather_forecast_part(sites, buildings, energy):
+    """Neuaufbau mit Ersatzwetterprognosen (synthetische, variable Wetterdaten)."""
+    from src.config import FORECAST_PARAMS
+    from src.forecast.forecasts import build_forecasts
+    from src.validation.weather_forecast import validate_weather_forecasts
+    from tests.test_weather_forecast import synthetic_weather
+
+    history = synthetic_weather(HISTORY_LOCAL_START, HISTORY_LOCAL_END, seed=1)
+    weather = synthetic_weather("2016-01-01", "2018-01-01", seed=2)
+    forecasts, analogs, info = build_forecasts(
+        "Fox", history, pd.concat([history, weather], ignore_index=True)
+    )
+    k = FORECAST_PARAMS["analog"]["n_analogs"]
+    validate_weather_forecasts(forecasts, analogs, site_id="Fox", n_analogs=k,
+                               cutoff=pd.Timestamp(info["cutoff_utc"]))
+
+    with TemporaryDirectory() as temp:
+        without = Path(temp) / "ohne" / "energy.duckdb"
+        target = Path(temp) / "mit" / "energy.duckdb"
+        rebuild_database(sites, buildings, energy, weather, target_path=without,
+                         weather_history=history)
+        counts = rebuild_database(sites, buildings, energy, weather, target_path=target,
+                                  weather_history=history, weather_forecast=(forecasts, analogs))
+        assert counts["weather_forecast"] == 2 * EXPECTED_HOURS, counts
+        assert counts["weather_forecast_analogs"] == 731 * k, counts
+
+        with duckdb.connect(str(target), read_only=True) as con:
+            columns = con.execute("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_name = 'weather_forecast' ORDER BY ordinal_position
+            """).fetchall()
+            constraints = con.execute("""
+                SELECT table_name, constraint_type FROM duckdb_constraints()
+                WHERE table_name IN ('weather_forecast', 'weather_forecast_analogs')
+                  AND constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY')
+            """).fetchall()
+            fallbacks = con.execute(
+                "SELECT COUNT(*) FROM weather_forecast WHERE is_fallback").fetchone()[0]
+        assert [c[0] for c in columns][:7] == [
+            "site_id", "requested_method", "method", "is_fallback",
+            "issue_time", "target_time", "horizon_hours"], columns
+        assert len(set(constraints)) == 4, constraints   # PK + FK für beide Tabellen
+        assert fallbacks == 0
+
+        # Bestehende Korpuserstellung unverändert (Export mit/ohne Prognosen)
+        assert export_parquet(target)["sha256"] == export_parquet(without)["sha256"]
+
+        # Fehlerhafte Prognose: veröffentlichte DB bleibt unverändert
+        before = sha256(target)
+        broken = forecasts.copy()
+        broken.loc[0, "air_temperature"] = float("nan")
+        try:
+            rebuild_database(sites, buildings, energy, weather, target_path=target,
+                             weather_history=history, weather_forecast=(broken, analogs))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Fehlerhafte Prognose wurde akzeptiert")
+        assert sha256(target) == before, "Veröffentlichte DB wurde bei Fehler verändert"
+        assert not list(target.parent.glob("*.building.duckdb")), "Stagingdatei übrig"
+        print(
+            f"OK: Ersatzprognosen {counts['weather_forecast']} Zeilen + "
+            f"{counts['weather_forecast_analogs']} Analoge, PK/FK korrekt, Export unverändert, "
+            "fehlerhafte Prognose lässt veröffentlichte DB unverändert"
         )
 
 

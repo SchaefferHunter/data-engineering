@@ -21,8 +21,9 @@ from time import perf_counter
 
 import pandas as pd
 
-from src.config import SITE_CONFIG
+from src.config import FORECAST_PARAMS, SITE_CONFIG, study_window_utc
 from src.extract.open_meteo_history import HISTORY_ROOT
+from src.forecast.forecasts import build_forecasts
 from src.load.export import export_parquet
 from src.load.pipeline import rebuild_database
 from src.transform.buildings import transform_buildings
@@ -32,6 +33,7 @@ from src.transform.weather import transform_weather
 from src.transform.weather_history import read_weather_history
 from src.validation.report import create_quality_report
 from src.validation.weather_history import validate_weather_history
+from src.validation.weather_forecast import validate_weather_forecasts
 from src.validation.quality import (
     check_completeness,
     validate_weather,
@@ -173,6 +175,31 @@ def prepare_weather_history(site_id: str, raw_path: Path, history_dir: Path) -> 
     return history, archives, summary
 
 
+def prepare_weather_forecast(site_id: str, history: pd.DataFrame, weather: pd.DataFrame) -> tuple:
+    """Ersatzwetterprognosen (Klimatologie, Analog) erzeugen und prüfen (P1-P12).
+
+    Die "Beobachtungen" der letzten 48 h stammen aus ERA5 (Historie bzw.
+    Korpuswetter) und simulieren zeitnah verfügbare Messwerte.
+    """
+    start, end = study_window_utc(site_id)
+    observations = pd.concat(
+        [history, weather.loc[weather["timestamp"].between(start, end)]], ignore_index=True
+    )
+    forecasts, analogs, info = build_forecasts(site_id, history, observations)
+    summary = validate_weather_forecasts(
+        forecasts, analogs,
+        site_id=site_id,
+        n_analogs=FORECAST_PARAMS["analog"]["n_analogs"],
+        cutoff=pd.Timestamp(info["cutoff_utc"]),
+        expect_complete_observations=True,   # Regelfall: kein Fallback erlaubt
+    )
+    log.info(
+        "Ersatzwetterprognosen: %d Prognosen je Verfahren, %d Fallbacks, Prüfungen bestanden %s",
+        summary["issues"], summary["fallback_issues"], summary["checks"],
+    )
+    return forecasts, analogs, {**info, **summary}
+
+
 def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     started = perf_counter()
 
@@ -203,13 +230,21 @@ def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
         for a in archives
     }
 
+    forecasts, analogs, forecast_summary = prepare_weather_forecast(
+        site_id, history, data["weather"]
+    )
+    provenance["weather_forecast_params"] = FORECAST_PARAMS
+
     # Load: DB wird vorläufig neu aufgebaut und nur nach Erfolg ersetzt
     counts = rebuild_database(
         data["sites"], data["buildings"], data["energy"], data["weather"],
         weather_history=history,
+        weather_forecast=(forecasts, analogs),
     )
     log.info("DuckDB neu aufgebaut: %s", counts)
     log.info("weather_history: %d Zeilen geladen", counts["weather_history"])
+    log.info("weather_forecast: %d Zeilen, weather_forecast_analogs: %d Zeilen geladen",
+             counts["weather_forecast"], counts["weather_forecast_analogs"])
 
     # Export: eigene vorläufige Parquet-Datei, nach Prüfung ersetzt
     db_path = ROOT / "corpus" / "energy.duckdb"
@@ -220,6 +255,7 @@ def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     quality_report = create_quality_report(
         db_path, data["selection"], data["quality"], data["coverage"], export_result,
         weather_history=history_summary,
+        weather_forecast=forecast_summary,
     )
     log.info("Qualitätsbericht: %s", quality_report)
     log.info("Lauf erfolgreich in %.1f s", perf_counter() - started)

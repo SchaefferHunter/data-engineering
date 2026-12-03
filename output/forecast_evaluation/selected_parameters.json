@@ -1,0 +1,33 @@
+{
+  "site_id": "Fox",
+  "validation_year": 2016,
+  "test_year": 2017,
+  "cutoff_utc": "2015-12-31T19:00:00+00:00",
+  "sigma_30y": {
+    "air_temperature": 10.176034882327677,
+    "relative_humidity": 21.458779796505336,
+    "shortwave_radiation": 321.3499899878658
+  },
+  "selected_parameters": {
+    "climatology": {
+      "archive_years": 5,
+      "seasonal_window_days": 30
+    },
+    "analog": {
+      "archive_years": 30,
+      "seasonal_window_days": 30,
+      "window_hours": 48,
+      "n_analogs": 10
+    }
+  },
+  "config_matches_selection": true,
+  "stored_forecasts_match_recomputation": true,
+  "test_target_hours_per_method": 8760,
+  "skill": {
+    "air_temperature": 0.2138805434043236,
+    "relative_humidity": 0.38897135313264475,
+    "shortwave_radiation": 0.015021521052753783,
+    "score": 0.2930543615845548
+  },
+  "share_days_analog_better": 0.7698630136986301
+}

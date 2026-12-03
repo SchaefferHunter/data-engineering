@@ -81,3 +81,35 @@ def history_years(local_start: str, local_end: str) -> list[int]:
     if end.year <= start.year:
         raise ValueError("Referenzzeitraum muss mindestens ein Jahr umfassen")
     return list(range(start.year, end.year))
+
+
+# ---------------------------------------------------------------------------
+# Ersatzwetterprognosen (falls keine externe Wettervorhersage verfügbar ist).
+# Prognose täglich um 12:00 lokal für alle 24 Stunden des nächsten lokalen
+# Tages (Horizont 12-35 h). Zieltage = Korpuszeitraum (lokal, halboffen).
+FORECAST_ISSUE_HOUR_LOCAL = 12
+FORECAST_TARGET_LOCAL_START = "2016-01-01"
+FORECAST_TARGET_LOCAL_END = "2018-01-01"    # exklusiv
+VALIDATION_YEAR = 2016   # Parameterwahl (Zieltage 2016)
+TEST_YEAR = 2017         # unabhängige abschließende Evaluation (Zieltage 2017)
+
+# Verwendete Parameter (in main.py gespeichert). Gewählt auf dem
+# Validierungsjahr 2016 mit dem vorab festgelegten Kriterium "mittlerer
+# normierter RMSE" (python -m src.evaluation.forecast_evaluation):
+# Klimatologie 5 Jahre (Score 0,408), Analog 30 Jahre / k = 10 (Score 0,331).
+# Fenster (48 h) und Saisonfenster (+-30 Tage) wurden nicht variiert.
+FORECAST_PARAMS = {
+    "climatology": {"archive_years": 5, "seasonal_window_days": 30},
+    "analog": {
+        "archive_years": 30,
+        "seasonal_window_days": 30,
+        "window_hours": 48,
+        "n_analogs": 10,
+    },
+}
+
+# Untersuchte Varianten in der Evaluation (nur Validierungsjahr).
+FORECAST_GRID = {
+    "archive_years": [5, 10, 15, 30],
+    "n_analogs": [3, 5, 10],
+}

@@ -98,6 +98,75 @@ Standort. Werte werden nie interpoliert oder ersetzt. Die Archiv-Prüfsummen
 stehen im Manifest, die Prüfergebnisse im Qualitätsbericht
 (Abschnitt `weather_history`).
 
+## Ersatzwetterprognosen (Klimatologie und Analogverfahren)
+
+Falls zum Prognosezeitpunkt keine externe Wettervorhersage verfügbar ist,
+erzeugt die Pipeline zwei Ersatzprognosen für Temperatur, relative
+Luftfeuchte und Globalstrahlung. Sie werden in `weather_forecast`
+gespeichert – getrennt von den ERA5-Reanalysedaten – und noch **nicht** mit
+den Stromdaten verknüpft; `training_corpus.parquet` bleibt unverändert.
+Es wird kein Lastprognosemodell entwickelt.
+
+**Zeitlogik:** Prognose täglich um 12:00 lokal (Tag D) für alle 24 Stunden
+des Folgetags D+1 (Horizont 12–35 h), für alle Zieltage 2016–2017
+(731 Prognosen, 17.544 Zielstunden je Verfahren).
+
+**Datenleckage:** Stichtag ist der erste Prognosezeitpunkt (31.12.2015,
+12:00 lokal). Die Referenzbasis enthält nur vollständige lokale Tage aus
+`weather_history` vor diesem Stichtag. Klimatologie-Mittelwerte,
+Standardisierungsparameter und Analog-Kandidaten samt deren Folgetagen
+stammen ausschließlich daraus; jede spätere Prognose nutzt somit nur
+zeitlich zulässige Information.
+
+### Formeln
+
+- **Saisonfenster:** Ein historischer Tag d gehört zum Fenster des Tages t,
+  wenn sein Kalenderabstand zu Monat/Tag von t höchstens W Tage beträgt
+  (über den Jahreswechsel; 29.02. → 28.02. in Nicht-Schaltjahren). Standard W = 30.
+- **Klimatologie:** Prognose(t, h, v) = Mittelwert von x(d, h, v) über alle
+  Tage d im Saisonfenster von t (h = lokale Stunde, v = Variable).
+- **Standardisierung:** z = (x − μ_v) / σ_v, μ_v und σ_v aus der Referenzbasis.
+- **Ähnlichkeit (Analog):** Für die letzten L = 48 Stunden vor dem
+  Prognosezeitpunkt (ohne die Stunde 12:00 selbst):
+  RMSE(c) = √( 1/(3L) · Σ_s Σ_v (z_aktuell(s, v) − z_c(s, v))² ).
+  Kandidaten c: Tage im Saisonfenster des Prognosetags, deren Muster und
+  Folgetag vollständig in der Referenzbasis liegen.
+- **Analogprognose:** Mittelwert der Folgetage der k ähnlichsten Kandidaten
+  (Originaleinheiten); bei Gleichstand gewinnt der frühere Tag.
+- **Evaluation** (e = Prognose − ERA5, n Zielstunden):
+  MAE_v = 1/n · Σ|e|; RMSE_v = √(1/n · Σe²);
+  nRMSE_v = RMSE_v / σ_v (σ_v der 30-jährigen Referenz);
+  Score = Mittelwert der nRMSE_v über die drei Variablen;
+  Skill_v = 1 − RMSE_v(Analog) / RMSE_v(Klimatologie), > 0 = Mehrwert.
+
+### Beobachtungen und Fallback
+
+Die vergangenen 48 Stunden stammen aus ERA5 und **simulieren** zeitnah
+verfügbare Wetterbeobachtungen; ERA5 selbst steht im operativen Betrieb
+nicht unmittelbar zur Verfügung. Fehlt eine dieser Stunden, wird für die
+angeforderte Analogprognose ersatzweise die Klimatologie verwendet und
+eindeutig gekennzeichnet: `requested_method = 'analog'`,
+`method = 'climatology'`, `is_fallback = TRUE`, Analogparameter leer. Ein
+Fallback wird nie als Analogprognose ausgewiesen. Die Klimatologie benötigt
+keine Beobachtungen und ist immer verfügbar. Die Prüfregeln unterscheiden
+den Regelfall (kein Fallback erlaubt) vom simulierten Ausfall.
+
+### Parameterwahl und Evaluation
+
+```bash
+python -m src.evaluation.forecast_evaluation    # nach main.py
+```
+
+Bewertet wird ausschließlich die Qualität der **Wetter-Ersatzprognosen**
+gegen ERA5 2016–2017, nicht die einer späteren Lastprognose. Varianten
+(Archivlänge 5/10/15/30 Jahre, k = 3/5/10) werden nur auf den Zieltagen 2016
+verglichen; das vorab festgelegte Kriterium ist der Score. Die gewählten
+Parameter stehen in `FORECAST_PARAMS` (`src/config.py`); 2017 wird nur mit
+diesen Konfigurationen und auf identischen Zielstunden ausgewertet.
+Ergebnisse, Tabellen und Diagramme: `output/forecast_evaluation/`
+(`summary.md`). Die Evaluation prüft außerdem, dass die in der Datenbank
+gespeicherten Prognosen der Neuberechnung entsprechen.
+
 ## Ausführung
 
 ```bash
@@ -108,7 +177,7 @@ Ergebnisse:
 
 | Datei | Inhalt |
 |---|---|
-| `corpus/energy.duckdb` | normalisierte Tabellen `site`, `building`, `energy`, `weather` sowie `weather_history` (ERA5 1986–2015) |
+| `corpus/energy.duckdb` | normalisierte Tabellen `site`, `building`, `energy`, `weather` sowie `weather_history` (ERA5 1986–2015), `weather_forecast` (Ersatzprognosen) und `weather_forecast_analogs` (gewählte Analogtage) |
 | `corpus/training_corpus.parquet` | Trainingstabelle mit Kalendermerkmalen und Spalte `split` (`train` = 2016, `test` = 2017) |
 | `corpus/training_corpus.manifest.json` | Release-Manifest: Version, Zeilenzahlen, SHA-256, Eingabe-Prüfsummen, Git-Commit |
 | `output/quality_report.json` | Qualitätsbericht (Auswahl, Lücken, Nullphasen, Wetter) |
@@ -124,6 +193,7 @@ nach erfolgreicher Prüfung atomar ersetzt. Mit den Versionen aus
 python -m tests.run_all        # reguläre Testausführung: alle folgenden Tests
 python -m tests.test_units     # Unit-Tests (Zeitversatz, Wide->Long, Auswahlregeln)
 python -m tests.test_weather_history  # Wetterhistorie: Abruf, Zuschnitt, Prüfregeln (ohne Netzwerk)
+python -m tests.test_weather_forecast # Ersatzprognosen: Zeitlogik, Verfahren, Fallback, Leckage
 python -m tests.smoke_test     # Integrationstest: Neuaufbau, Historie, Abbruchverhalten
 python -m src.load.benchmark --site Fox --weather-raw data/raw/open_meteo/Fox/20261112T134659694282Z.raw.json --repeats 5
 ```
@@ -136,6 +206,8 @@ src/config.py        Zeitannahmen je Standort (Quellversatz, IANA-Zeitzone)
 src/extract/         Open-Meteo-Abruf mit Archivierung
 src/transform/       Standorte, Gebäude, Strom (Wide->Long, UTC), Wetter
 src/validation/      Auswahlregeln, Wetterprüfung, Qualitätsbericht
+src/forecast/        Ersatzwetterprognosen (Klimatologie, Analogverfahren)
+src/evaluation/      Evaluation der Ersatzprognosen (Tabellen, Diagramme)
 src/load/            Schema, Loader, Neuaufbau, Parquet-Export, Benchmark
 tests/               Unit- und Integrationstests
 notebooks/           Data Profiling und Entwicklungsprotokoll
