@@ -29,7 +29,6 @@ from src.validation.weather_history import validate_weather_history
 SITE = "Fox"
 
 
-# --- Hilfsmittel ------------------------------------------------------------
 
 class FakeResponse:
     """Minimaler Ersatz für requests.Response mit synthetischen Wetterdaten."""
@@ -37,7 +36,7 @@ class FakeResponse:
     def __init__(self, params: dict):
         times = pd.date_range(
             params["start_date"], f"{params['end_date']} 23:00", freq="h"
-        )  # ganze UTC-Kalendertage wie die echte API
+        )
         body = {
             "latitude": params["latitude"],
             "longitude": params["longitude"],
@@ -97,16 +96,14 @@ def expect_error(function, *args, error=ValueError, **kwargs) -> str:
     raise AssertionError(f"{function.__name__} hätte {error.__name__} auslösen müssen")
 
 
-# Kleiner Testzeitraum vor dem Korpus, inklusive Schaltjahr 2012.
 START, END = "2011-01-01 00:00:00", "2013-01-01 00:00:00"
 
 
-# --- 1-4: Zeitlogik, Zuschneiden, Zusammenführen -------------------------------
 
 def test_01_utc_window_from_local_period():
     start, end = local_window_utc(SITE, "1986-01-01 00:00:00", "2016-01-01 00:00:00")
     assert str(start) == "1986-01-01 07:00:00+00:00"
-    assert str(end - pd.Timedelta(hours=1)) == "2016-01-01 06:00:00+00:00"  # letzte Stunde
+    assert str(end - pd.Timedelta(hours=1)) == "2016-01-01 06:00:00+00:00"
     assert expected_hours(start, end) == 262_968
     assert len(history_years("1986-01-01 00:00:00", "2016-01-01 00:00:00")) == 30
 
@@ -114,9 +111,9 @@ def test_01_utc_window_from_local_period():
 def test_02_year_boundaries_and_leap_years():
     s2012, e2012 = year_window_utc(SITE, 2012)
     s2013, e2013 = year_window_utc(SITE, 2013)
-    assert expected_hours(s2012, e2012) == 8_784  # Schaltjahr
+    assert expected_hours(s2012, e2012) == 8_784
     assert expected_hours(s2013, e2013) == 8_760
-    assert e2012 == s2013                          # lückenlos aneinander
+    assert e2012 == s2013
     params = expected_params(SITE, 2012)
     assert (params["start_date"], params["end_date"]) == ("2012-01-01", "2013-01-01")
 
@@ -125,7 +122,7 @@ def test_03_cropping_removes_extra_utc_hours():
     with TemporaryDirectory() as temp:
         fetch(Path(temp), "2013-01-01 00:00:00", "2014-01-01 00:00:00")
         raw = json.loads((Path(temp) / SITE / "2013" / RAW_FILE).read_text())
-        assert len(raw["hourly"]["time"]) == 366 * 24  # Archiv bleibt unverändert
+        assert len(raw["hourly"]["time"]) == 366 * 24
         history, _ = read_weather_history(
             SITE, Path(temp) / SITE,
             local_start="2013-01-01 00:00:00", local_end="2014-01-01 00:00:00",
@@ -148,12 +145,10 @@ def test_04_merge_multiple_year_archives():
             history, site_id=SITE, local_start=START, local_end=END, archives=archives
         )
         assert all(summary["checks"].values())
-        # Zusammenfassung muss für den Qualitätsbericht JSON-serialisierbar sein
         assert all(type(v) is bool for v in summary["checks"].values())
         json.dumps(summary)
 
 
-# --- 5-9: Abbruch bei Qualitätsverstößen -------------------------------------
 
 def test_05_gap_in_hour_grid():
     history = synthetic_history(START, END).drop(index=100)
@@ -164,7 +159,6 @@ def test_05_gap_in_hour_grid():
 
 def test_06_duplicate_timestamps_even_if_count_matches():
     history = synthetic_history(START, END)
-    # Eine Stunde fehlt, eine andere ist doppelt: Zeilenzahl bleibt korrekt.
     history = pd.concat([history.drop(index=100), history.iloc[[200]]], ignore_index=True)
     assert len(history) == 8_760 + 8_784
     message = expect_error(validate_weather_history, history, site_id=SITE,
@@ -192,14 +186,12 @@ def test_08_invalid_value_ranges():
 
 
 def test_09_overlap_with_corpus_period():
-    # Ein Zeitraum bis 2017 reicht in den Korpuszeitraum (ab 2016) hinein.
     start, end = "2015-01-01 00:00:00", "2017-01-01 00:00:00"
     message = expect_error(validate_weather_history, synthetic_history(start, end),
                            site_id=SITE, local_start=start, local_end=end)
     assert "no_overlap_with_corpus" in message
 
 
-# --- 10-14: Archivprüfung und Wiederanlauf -----------------------------------
 
 def test_10_wrong_sha256_aborts_and_is_not_overwritten():
     with TemporaryDirectory() as temp:
@@ -211,7 +203,7 @@ def test_10_wrong_sha256_aborts_and_is_not_overwritten():
         assert "SHA-256" in expect_error(read_weather_history, SITE, root / SITE,
                                          local_start=START, local_end=END)
         assert "SHA-256" in expect_error(fetch, root, START, END, error=ArchiveError)
-        assert raw_path.read_bytes() == tampered  # nicht stillschweigend überschrieben
+        assert raw_path.read_bytes() == tampered
 
 
 def test_11_inconsistent_request_parameters():
@@ -231,10 +223,10 @@ def test_12_missing_or_incomplete_year_archives():
     with TemporaryDirectory() as temp:
         root = Path(temp)
         fetch(root, START, END)
-        (root / SITE / "2012" / METADATA_FILE).unlink()   # unvollständig
+        (root / SITE / "2012" / METADATA_FILE).unlink()
         assert "unvollständig" in expect_error(fetch, root, START, END, error=ArchiveError)
-        assert (root / SITE / "2012" / RAW_FILE).exists()  # nicht überschrieben
-        shutil.rmtree(root / SITE / "2012")                 # fehlt ganz
+        assert (root / SITE / "2012" / RAW_FILE).exists()
+        shutil.rmtree(root / SITE / "2012")
         assert "fehlen" in expect_error(read_weather_history, SITE, root / SITE,
                                         local_start=START, local_end=END)
 
@@ -246,7 +238,7 @@ def test_13_resume_skips_verified_years():
         assert fetch(root, START, END, api)["fetched"] == [2011, 2012]
         assert api.calls == 2
         second = fetch(root, START, END, api)
-        assert second["skipped"] == [2011, 2012] and api.calls == 2  # kein neuer Aufruf
+        assert second["skipped"] == [2011, 2012] and api.calls == 2
         shutil.rmtree(root / SITE / "2011")
         assert fetch(root, START, END, api)["fetched"] == [2011]
         assert api.calls == 3
@@ -257,8 +249,8 @@ def test_14_interrupted_fetch_leaves_no_partial_archive():
         root = Path(temp)
         expect_error(fetch, root, START, END, FakeApi(fail_on_call=2), error=ConnectionError)
         published = sorted(p.name for p in (root / SITE).iterdir())
-        assert published == ["2011"], published  # kein halbes Jahr 2012
-        assert fetch(root, START, END)["fetched"] == [2012]  # Wiederanlauf
+        assert published == ["2011"], published
+        assert fetch(root, START, END)["fetched"] == [2012]
 
 
 ALL_TESTS = [obj for name, obj in dict(globals()).items() if name.startswith("test_")]

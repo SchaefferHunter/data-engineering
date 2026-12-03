@@ -11,7 +11,6 @@ def transform_sites(
         metadata["site_id"].isin(site_ids), columns
     ].copy()
 
-    # Mehrere Gebäude eines Standorts zusammenfassen
     sites_transformed = sites_filtered.groupby(
         "site_id", as_index=False
     ).agg({

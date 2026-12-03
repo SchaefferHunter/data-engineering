@@ -16,7 +16,7 @@ from tests.test_weather_forecast import PARAMS, SITE, synthetic_weather
 
 HISTORY = synthetic_weather("2013-01-01", "2016-01-01", seed=3)
 ISSUE = pd.Timestamp("2016-01-10 12:00").tz_localize("America/Phoenix").tz_convert("UTC")
-NOW = ISSUE   # Abruf zum Prognosezeitpunkt
+NOW = ISSUE
 
 
 class FakeResponse:
@@ -96,7 +96,7 @@ def test_03_incomplete_era5_switches_completely_to_ifs():
     calls = []
     result = provide(fake_api(forecast="down", era5="incomplete", calls=calls), )
     assert result.method == "analog" and result.observation_model == "ecmwf_ifs"
-    assert calls == ["forecast", "era5", "ecmwf_ifs"]           # keine Modellmischung
+    assert calls == ["forecast", "era5", "ecmwf_ifs"]
     assert any("era5" in r for r in result.fallback_reasons)
 
 
@@ -122,7 +122,6 @@ def test_06_broken_reference_aborts_controlled():
 
 
 def test_07_window_uses_only_hours_before_issue():
-    # Werte ab dem Prognosezeitpunkt fehlen: das Suchfenster bleibt trotzdem vollständig
     result = provide(fake_api(forecast="down", era5="future_null"))
     assert result.method == "analog" and result.observation_model == "era5"
 
@@ -140,8 +139,6 @@ def test_09_invalid_issue_times_rejected():
 
 
 def test_10_late_retrieval_is_unavailable_in_operational_mode():
-    # Abruf 5 h nach dem Prognosezeitpunkt: Vorhersage und Suchfenster (ERA5,
-    # IFS) gelten als nicht verfügbar -> Klimatologie; keine API wird genutzt.
     calls = []
     result = provide_day_ahead_weather(SITE, ISSUE, HISTORY, http_get=fake_api(calls=calls),
                                        params=PARAMS, now=ISSUE + pd.Timedelta(hours=5))
@@ -157,7 +154,6 @@ def test_12_retrieval_within_tolerance_counts_as_available():
 
 
 def test_13_late_ifs_window_is_not_used_operationally():
-    # Vorhersage ausgefallen, Abruf 1 h zu spät: auch IFS-Fenster unzulässig
     result = provide_day_ahead_weather(SITE, ISSUE, HISTORY, http_get=fake_api(forecast="down"),
                                        params=PARAMS, now=ISSUE + pd.Timedelta(hours=1))
     assert result.method == "climatology"

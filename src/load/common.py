@@ -99,5 +99,3 @@ def require_complete_hour_grid(
             raise ValueError(f"{name}: falscher Zeitraum {stamps.min()} bis {stamps.max()}")
         if ((stamps - start) % pd.Timedelta(hours=1) != pd.Timedelta(0)).any():
             raise ValueError(f"{name}: Zeitstempel nicht im vollen Stundenraster")
-        # In Kombination mit Duplikatprüfung und korrekter Zeilenanzahl ist
-        # somit jede erwartete Stunde exakt einmal vorhanden.

@@ -35,7 +35,6 @@ def _stream(targets, values, *, site_id, requested, method, fallback, params) ->
     frame.insert(3, "is_fallback", fallback)
     frame["archive_years"] = params["archive_years"]
     frame["seasonal_window_days"] = params["seasonal_window_days"]
-    # Analogparameter nur bei Analogprognosen, sonst leer (NULL)
     is_analog = method == "analog"
     for column, key in (("analog_window_hours", "window_hours"), ("n_analogs", "n_analogs")):
         frame[column] = pd.array(
@@ -56,7 +55,7 @@ def build_forecasts(
     """Beide Prognoseströme für alle Zieltage; dazu gewählte Analoge und Infos."""
     schedule_args = {k: v for k, v in (("target_start", target_start), ("target_end", target_end)) if v}
     schedule, targets = forecast_schedule(site_id, **schedule_args)
-    cutoff = schedule["issue_time"].min()   # Stichtag: erster Prognosezeitpunkt
+    cutoff = schedule["issue_time"].min()
 
     clim_params, analog_params = params["climatology"], params["analog"]
     clim_reference = reference_basis(history, site_id, cutoff, clim_params["archive_years"])
@@ -79,7 +78,6 @@ def build_forecasts(
     analog_rows = _stream(targets, np.where(available[:, None, None], analog, climatology),
                           site_id=site_id, requested="analog", method="analog",
                           fallback=False, params=analog_params)
-    # Fallback-Prognosen: Klimatologie-Werte UND Klimatologie-Kennzeichnung
     fallback_issues = set(schedule.loc[~available, "issue_time"])
     is_fallback = analog_rows["issue_time"].isin(fallback_issues)
     analog_rows.loc[is_fallback, "method"] = "climatology"

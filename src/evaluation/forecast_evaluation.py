@@ -28,16 +28,16 @@ from pathlib import Path
 import duckdb
 import matplotlib
 
-matplotlib.use("Agg")  # Diagramme ohne Bildschirm erzeugen
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from src.config import FORECAST_GRID, FORECAST_PARAMS, TEST_YEAR, VALIDATION_YEAR  # noqa: E402
-from src.forecast.common import forecast_schedule, reference_basis, site_timezone  # noqa: E402
-from src.forecast.forecasts import build_forecasts  # noqa: E402
-from src.forecast.persistence import persistence_forecast  # noqa: E402
-from src.validation.weather_history import VARIABLES  # noqa: E402
+from src.config import FORECAST_GRID, FORECAST_PARAMS, TEST_YEAR, VALIDATION_YEAR
+from src.forecast.common import forecast_schedule, reference_basis, site_timezone
+from src.forecast.forecasts import build_forecasts
+from src.forecast.persistence import persistence_forecast
+from src.validation.weather_history import VARIABLES
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = ROOT / "output" / "forecast_evaluation"
@@ -110,7 +110,7 @@ def evaluate_grid(site_id, history, observations, truth, sigma) -> tuple[pd.Data
             validation = scored.loc[scored["target_year"] == VALIDATION_YEAR]
             for method in ("climatology", "analog"):
                 if method == "climatology" and k != FORECAST_GRID["n_analogs"][0]:
-                    continue  # Klimatologie hängt nicht von k ab
+                    continue
                 stream = validation.loc[validation["requested_method"] == method]
                 rows.append({
                     "method": method, "archive_years": years,
@@ -223,7 +223,7 @@ def table(frame: pd.DataFrame, digits: int = 3) -> str:
     """Einfache Markdown-Tabelle (ohne zusätzliche Abhängigkeit)."""
     cols = list(frame.columns)
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-    for row in frame.itertuples(index=False):   # erhält die Datentypen je Spalte
+    for row in frame.itertuples(index=False):
         cells = [f"{x:.{digits}f}" if isinstance(x, float) else str(x) for x in row]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
@@ -241,7 +241,6 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     reference30 = reference_basis(history, site_id, cutoff, max(FORECAST_GRID["archive_years"]))
     sigma = {v: float(reference30[v].std(ddof=0)) for v in VARIABLES}
 
-    # 1) Validierung 2016: Varianten vergleichen und auswählen
     grid, cache = evaluate_grid(site_id, history, observations, truth, sigma)
     best_clim, best_analog = select(grid, "climatology"), select(grid, "analog")
     selected = {
@@ -251,7 +250,6 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
                    "n_analogs": int(best_analog["n_analogs"])},
     }
 
-    # 2) Test 2017: gewählte Konfigurationen, identische Zielstunden
     clim_part = cache[(selected["climatology"]["archive_years"], FORECAST_GRID["n_analogs"][0])]
     analog_part = cache[(selected["analog"]["archive_years"], selected["analog"]["n_analogs"])]
     test = pd.concat([
@@ -264,8 +262,6 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     if test["is_fallback"].any():
         raise ValueError("Fallback im Testzeitraum: Vergleich nicht unter identischen Bedingungen")
 
-    # 2b) Persistenz – nachträglich ergänzter Vergleich, identische Zielstunden,
-    #     nur Werte vor dem Prognosezeitpunkt (siehe src/forecast/persistence.py)
     _, all_targets = forecast_schedule(site_id)
     persistence = persistence_forecast(
         observations, all_targets.loc[all_targets["target_time"].isin(targets["analog"])]
@@ -301,7 +297,6 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     share_days = {f"{b}_better_than_{r}": daily_comparison(test, sigma, b, r) for b, r in COMPARISONS}
     share_days_analog_better = share_days["analog_better_than_climatology"]
 
-    # 3) Konsistenz mit den in main.py gespeicherten Prognosen
     config_matches = selected == FORECAST_PARAMS
     stored_ok = None
     if config_matches:

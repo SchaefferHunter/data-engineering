@@ -72,8 +72,6 @@ def create_quality_report(
             GROUP BY building_id
             ORDER BY missing_values DESC, building_id
         """).fetchall()
-        # Nullverbrauch je Gebäude: Anzahl, Anzahl zusammenhängender Phasen
-        # und längste Phase (gaps and islands). NULL unterbricht eine Phase.
         zero_runs = con.execute("""
             WITH flagged AS (
                 SELECT building_id, timestamp,
@@ -141,8 +139,6 @@ def create_quality_report(
         for building_id, zeros, runs, longest in zero_runs
     ]
     zero_total = sum(z["zero_values"] for z in zero_details)
-    # Ab 24 h ununterbrochenem Nullverbrauch ist ein Messausfall wahrscheinlicher
-    # als echter Stillstand. Die Werte werden nur gekennzeichnet, nicht geändert.
     long_zero_threshold = 24
     long_zero_buildings = [
         z["building_id"] for z in zero_details
@@ -209,14 +205,11 @@ def create_quality_report(
         },
     }
 
-    # Die erwartete Abdeckung wurde bereits vor dem Datenbankaufbau validiert.
-    # Die beiden Fehlerzaehler werden trotzdem im Bericht dokumentiert.
     for key in ("missing_timestamps", "unexpected_timestamps"):
         value = weather_coverage[key]
         report["weather"][key] = len(value) if isinstance(value, (list, tuple, set)) else int(value)
 
     if weather_history is not None:
-        # Zeilenzahl zusätzlich aus der veröffentlichten Datenbank bestätigen.
         with duckdb.connect(str(db_path), read_only=True) as con:
             history_rows = con.execute("SELECT COUNT(*) FROM weather_history").fetchone()[0]
         if history_rows != weather_history["expected_hours"]:

@@ -55,7 +55,7 @@ def simulated_api(*, forecast: str = "real", archive: str = "real"):
         response = requests.get(url, params=params, timeout=timeout)
         if mode == "incomplete":
             body = response.json()
-            for name in HOURLY_VARIABLES:   # jede dritte Stunde ungültig
+            for name in HOURLY_VARIABLES:
                 body["hourly"][name] = [None if i % 3 == 0 else v
                                         for i, v in enumerate(body["hourly"][name])]
             return SimulatedResponse(body, response.url)
@@ -126,9 +126,6 @@ def run(site_id: str = "Fox") -> dict:
         "5_fehlerhafte_referenzbasis_abbruch": (
             simulated_api(forecast="down", archive="down"), broken_history),
     }
-    # Die Demo ruft Daten nach dem Prognosezeitpunkt ab. Szenarien 1-5 laufen
-    # daher im Demonstrationsmodus (verspäteter Abruf gekennzeichnet); 1b zeigt
-    # denselben Abruf im regulären operativen Modus (dort nicht zulässig).
     scenarios["1b_operativer_modus_verspaeteter_abruf"] = (simulated_api(), history)
     for name, (http_get, reference) in scenarios.items():
         mode = "operational" if name.startswith("1b") else "demonstration"

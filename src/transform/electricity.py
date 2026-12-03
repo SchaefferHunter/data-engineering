@@ -18,7 +18,6 @@ def transform_electricity(
     if isinstance(timestamps.dtype, pd.DatetimeTZDtype):
         raise ValueError("BDG2-Adapter erwartet naive Quellzeitstempel")
 
-    # UTC = lokale Quelluhrzeit - fester UTC-Versatz, z. B. Fox: 00:00 - (-7) = 07:00.
     timestamps_utc = timestamps - pd.Timedelta(hours=source_utc_offset_hours)
     df["timestamp"] = timestamps_utc.dt.tz_localize("UTC")
 

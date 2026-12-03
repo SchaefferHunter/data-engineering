@@ -40,9 +40,6 @@ HISTORY_ROOT = Path(__file__).resolve().parents[2] / "data" / "raw" / "open_mete
 RAW_FILE = "response.raw.json"
 METADATA_FILE = "response.metadata.json"
 
-# Ein Jahr (367 UTC-Tage, 3 Variablen) zählt bei Open-Meteo anteilig als
-# ca. 26 API-Aufrufe (Gewichtung ab 2 Wochen Zeitraum). Mit 5 s Pause bleiben
-# wir deutlich unter dem Limit von 600 gewichteten Aufrufen pro Minute.
 REQUEST_PAUSE_SECONDS = 5
 
 
@@ -61,10 +58,6 @@ def expected_params(site_id: str, year: int) -> dict:
     if "latitude" not in config or "longitude" not in config:
         raise ValueError(f"Für Standort {site_id!r} sind keine Koordinaten konfiguriert")
     start, end = year_window_utc(site_id, year)
-    # Die API liefert ganze UTC-Kalendertage. Abgefragt werden der Tag der
-    # ersten und der Tag der letzten Stunde (end ist exklusiv, daher -1 h).
-    # Fox 1986: 1986-01-01 07:00 bis 1987-01-01 06:00 UTC
-    #           -> start_date 1986-01-01, end_date 1987-01-01.
     return {
         "latitude": config["latitude"],
         "longitude": config["longitude"],
@@ -110,7 +103,7 @@ def _fetch_and_publish(site_id: str, year: int, site_dir: Path, http_get) -> Non
     params = expected_params(site_id, year)
     response = http_get(ARCHIVE_URL, params=params, timeout=120)
     response.raise_for_status()
-    response.json()  # Abbruch, falls die Antwort kein gültiges JSON ist
+    response.json()
 
     raw_bytes = response.content
     start, end = year_window_utc(site_id, year)
@@ -134,8 +127,6 @@ def _fetch_and_publish(site_id: str, year: int, site_dir: Path, http_get) -> Non
         (temp_dir / METADATA_FILE).write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
         )
-        # Atomare Veröffentlichung: Der Jahresordner existiert erst, wenn
-        # beide Dateien vollständig geschrieben sind.
         os.replace(temp_dir, site_dir / str(year))
     finally:
         if temp_dir.exists():
@@ -156,7 +147,6 @@ def fetch_weather_history(
     site_dir = Path(root) / site_id
     site_dir.mkdir(parents=True, exist_ok=True)
 
-    # Reste abgebrochener Läufe sind nie veröffentlicht und können weg.
     for stale in site_dir.glob(".tmp-*"):
         shutil.rmtree(stale)
 
@@ -164,11 +154,11 @@ def fetch_weather_history(
     for year in years:
         year_dir = site_dir / str(year)
         if year_dir.exists():
-            verify_year_archive(year_dir, site_id, year)  # Abbruch bei Defekt
+            verify_year_archive(year_dir, site_id, year)
             skipped.append(year)
             continue
         if fetched and pause_seconds:
-            time.sleep(pause_seconds)  # Rate-Limit der API respektieren
+            time.sleep(pause_seconds)
         _fetch_and_publish(site_id, year, site_dir, http_get)
         verify_year_archive(year_dir, site_id, year)
         fetched.append(year)

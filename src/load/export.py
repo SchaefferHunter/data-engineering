@@ -26,11 +26,9 @@ def export_parquet(db_path: Path, *, provenance: dict | None = None) -> dict:
     temp_path = export_path.parent / f".training_corpus_{run_id}.tmp.parquet"
     temp_manifest = manifest_path.parent / f".training_corpus_{run_id}.tmp.manifest.json"
 
-    # US-Bundesfeiertage inklusive beobachteter Ersatztermine.
-    # Nur die beiden Untersuchungsjahre sind Teil dieses Pilotprojekts.
     us_holidays = holidays.US(years=[2016, 2017], observed=True)
     holiday_dates = pd.DataFrame({
-        "holiday_date": sorted(us_holidays.keys())  # Python-date -> DuckDB DATE
+        "holiday_date": sorted(us_holidays.keys())
     })
 
     try:
@@ -46,7 +44,6 @@ def export_parquet(db_path: Path, *, provenance: dict | None = None) -> dict:
             if expected_rows == 0:
                 raise ValueError("Tabelle energy ist leer.")
 
-            # Nur der selbst erzeugte lokale Pfad wird in SQL eingebettet.
             sql_path = temp_path.as_posix().replace("'", "''")
             con.execute(f"""
                 COPY (
@@ -109,7 +106,6 @@ def export_parquet(db_path: Path, *, provenance: dict | None = None) -> dict:
                 (FORMAT PARQUET, COMPRESSION ZSTD)
             """)
 
-            # Prüfen: Anzahl, fehlende Verbrauchswerte, Wetter, Kalender, Split.
             (rows, missing_consumption, missing_weather,
              missing_calendar, invalid_weekday, invalid_split) = con.execute("""
                 SELECT
@@ -144,7 +140,6 @@ def export_parquet(db_path: Path, *, provenance: dict | None = None) -> dict:
                 ORDER BY split
             """, [str(temp_path)]).fetchall())
 
-            # Metadaten ohne vollständigen Daten-Import in pandas abfragen.
             con.execute("SELECT * FROM read_parquet(?) LIMIT 0", [str(temp_path)])
             columns = [column[0] for column in con.description]
 
@@ -166,7 +161,6 @@ def export_parquet(db_path: Path, *, provenance: dict | None = None) -> dict:
         with temp_path.open("rb") as file:
             checksum = hashlib.file_digest(file, "sha256").hexdigest()
 
-        # Nach der Validierung wird zuerst Parquet veröffentlicht.
         os.replace(temp_path, export_path)
 
         created_at = datetime.now(timezone.utc)

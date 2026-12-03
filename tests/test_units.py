@@ -20,7 +20,6 @@ def test_utc_offset_conversion():
     result = transform_electricity(raw, ["Fox_test_A"], source_utc_offset_hours=-7)
     assert list(result.columns) == ["building_id", "timestamp", "consumption"]
     assert str(result["timestamp"].dt.tz) == "UTC"
-    # Fester Versatz: auch im Sommer keine Sommerzeitverschiebung
     expected = pd.to_datetime(
         ["2016-01-01 07:00:00", "2016-07-01 19:00:00"]
     ).tz_localize("UTC")
@@ -59,9 +58,9 @@ def test_completeness_rules():
     is_2016 = stamps.year == 2016
     df = pd.DataFrame({"timestamp": stamps})
     df["full"] = 1.0
-    df["year_gap"] = [None if y else 1.0 for y in is_2016]   # 2016 komplett leer
+    df["year_gap"] = [None if y else 1.0 for y in is_2016]
     gap = [1.0] * n
-    for i in range(0, int(n * 0.06)):                         # 6 % fehlen am Stück
+    for i in range(0, int(n * 0.06)):
         gap[i] = None
     df["six_percent_gap"] = gap
 

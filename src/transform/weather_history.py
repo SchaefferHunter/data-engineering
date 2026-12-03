@@ -44,10 +44,8 @@ def read_weather_history(
     for year in years:
         year_dir = history_dir / str(year)
         metadata = verify_year_archive(year_dir, site_id, year)
-        frame = transform_weather(year_dir / RAW_FILE)  # bestehende Transformation
+        frame = transform_weather(year_dir / RAW_FILE)
 
-        # Die API liefert ganze UTC-Kalendertage; überzählige Stunden an den
-        # Jahresgrenzen fallen weg (Fox: 7 h am Anfang, 17 h am Ende).
         start, end = year_window_utc(site_id, year)
         frame = frame.loc[(frame["timestamp"] >= start) & (frame["timestamp"] < end)]
 

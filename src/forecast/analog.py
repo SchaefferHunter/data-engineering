@@ -43,9 +43,6 @@ def analog_forecast(
     z_reference = (values - mean) / std
     dates, _ = daily_array(reference)
 
-    # Referenz ist lückenlos und beginnt lokal um 00:00: Tag i beginnt bei
-    # Index 24*i, sein Prognosezeitpunkt liegt bei 24*i + 12, sein Folgetag
-    # umfasst die Indizes 24*(i+1) ... 24*(i+1)+23.
     day_start = np.arange(len(dates)) * HOURS_PER_DAY
     candidate_issue = day_start + FORECAST_ISSUE_HOUR_LOCAL
     usable = (candidate_issue - window_hours >= 0) & (
@@ -55,11 +52,10 @@ def analog_forecast(
     target_index = day_start[:, None] + HOURS_PER_DAY + np.arange(HOURS_PER_DAY)
     window_index = np.where(usable[:, None], window_index, 0)
     target_index = np.where(usable[:, None], target_index, 0)
-    candidate_windows = z_reference[window_index]          # Kandidaten x L x 3
-    candidate_targets = values[target_index]               # Kandidaten x 24 x 3
+    candidate_windows = z_reference[window_index]
+    candidate_targets = values[target_index]
     candidate_times = reference["timestamp"].to_numpy()[np.where(usable, candidate_issue, 0)]
 
-    # Beobachtungen auf ein lückenloses Stundenraster bringen (Lücken -> NaN)
     obs = observations.drop_duplicates("timestamp").set_index("timestamp")[VARIABLES]
     obs = obs.reindex(pd.date_range(obs.index.min(), obs.index.max(), freq="h"))
 
@@ -73,7 +69,7 @@ def analog_forecast(
             pd.date_range(issue_time - pd.Timedelta(hours=window_hours), periods=window_hours, freq="h")
         ).to_numpy(dtype=float)
         if np.isnan(window).any():
-            continue  # keine vollständigen Beobachtungen -> Fallback beim Aufrufer
+            continue
         z_window = (window - mean) / std
 
         issue_date = target_date - pd.Timedelta(days=1)
@@ -81,7 +77,7 @@ def analog_forecast(
         if mask.sum() < n_analogs:
             raise ValueError(f"Zu wenige Analogkandidaten für {issue_date.date()}")
         rmse = np.sqrt(((candidate_windows[mask] - z_window) ** 2).mean(axis=(1, 2)))
-        best = np.argsort(rmse, kind="stable")[:n_analogs]   # Gleichstand: früherer Tag
+        best = np.argsort(rmse, kind="stable")[:n_analogs]
         forecasts[i] = candidate_targets[mask][best].mean(axis=0)
         available[i] = True
         for rank, position in enumerate(best, start=1):

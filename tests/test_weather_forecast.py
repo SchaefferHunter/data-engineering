@@ -25,7 +25,7 @@ PARAMS = {
     "climatology": {"archive_years": 3, "seasonal_window_days": 30},
     "analog": {"archive_years": 3, "seasonal_window_days": 30, "window_hours": 48, "n_analogs": 3},
 }
-TARGETS = {"target_start": "2016-01-01", "target_end": "2016-01-11"}   # 10 Zieltage
+TARGETS = {"target_start": "2016-01-01", "target_end": "2016-01-11"}
 
 
 def synthetic_weather(local_start: str, local_end: str, seed: int = 0) -> pd.DataFrame:
@@ -68,21 +68,20 @@ def run_and_validate(history, observations, *, regular=True):
     return forecasts, analogs, info, summary
 
 
-# --- Zeitlogik ------------------------------------------------------------------
 
 def test_01_seasonal_distance_year_end_and_leap_day():
     dates = np.array(["2015-12-20", "2015-02-28", "2015-03-01", "1990-01-02"], dtype="datetime64[D]")
-    assert seasonal_distance(dates[:1], "2016-01-05")[0] == 16          # über Jahreswechsel
-    assert list(seasonal_distance(dates[1:3], "2016-02-29")) == [0, 1]  # 29.02. -> 28.02.
+    assert seasonal_distance(dates[:1], "2016-01-05")[0] == 16
+    assert list(seasonal_distance(dates[1:3], "2016-02-29")) == [0, 1]
     assert seasonal_distance(dates[3:], "2017-12-31")[0] == 2
 
 
 def test_02_issue_and_target_times():
     schedule, targets = forecast_schedule(SITE)
     assert len(schedule) == 731
-    assert str(schedule["issue_time"].iloc[0]) == "2015-12-31 19:00:00+00:00"   # 12:00 lokal
+    assert str(schedule["issue_time"].iloc[0]) == "2015-12-31 19:00:00+00:00"
     first = targets.loc[targets["issue_time"] == schedule["issue_time"].iloc[0]]
-    assert str(first["target_time"].iloc[0]) == "2016-01-01 07:00:00+00:00"     # 00:00 lokal
+    assert str(first["target_time"].iloc[0]) == "2016-01-01 07:00:00+00:00"
     assert list(first["horizon_hours"]) == list(range(12, 36))
     start, end = study_window_utc(SITE)
     grid = pd.date_range(start, end, freq="h")
@@ -93,15 +92,14 @@ def test_03_daylight_saving_site_is_rejected():
     assert "Sommerzeit" in expect_error(forecast_schedule, "Hog")
 
 
-# --- Referenzbasis und Klimatologie ------------------------------------------
 
 def test_04_reference_basis_cutoff_complete_days_and_archive_length():
     history, _ = scenario()
-    cutoff = pd.Timestamp("2015-12-31 19:00", tz="UTC")       # 12:00 lokal
+    cutoff = pd.Timestamp("2015-12-31 19:00", tz="UTC")
     reference = reference_basis(history, SITE, cutoff, archive_years=2)
     assert reference["timestamp"].max() < cutoff
-    assert str(reference["local_date"].max().date()) == "2015-12-30"   # Teiltag entfernt
-    assert reference["local_date"].dt.year.min() == 2014               # letzte 2 Jahre
+    assert str(reference["local_date"].max().date()) == "2015-12-30"
+    assert reference["local_date"].dt.year.min() == 2014
     assert "nicht verfügbar" in expect_error(reference_basis, history, SITE, cutoff, 5)
 
 
@@ -114,9 +112,9 @@ def test_05_climatology_mean_per_local_hour_and_season():
     reference = reference_basis(history, SITE, cutoff, archive_years=3)
     schedule = pd.DataFrame({"target_date": [pd.Timestamp("2016-01-10")]})
     forecast = climatology_forecast(reference, schedule, seasonal_window_days=30)
-    assert np.allclose(forecast[0, :, 0], 10.0 + np.arange(24))        # nur Wintertage, je Stunde
+    assert np.allclose(forecast[0, :, 0], 10.0 + np.arange(24))
     wide = climatology_forecast(reference, schedule, seasonal_window_days=90)
-    assert (wide[0, :, 0] > forecast[0, :, 0]).all()                   # Fenster wirkt
+    assert (wide[0, :, 0] > forecast[0, :, 0]).all()
 
 
 def test_06_standardization_only_from_admissible_data():
@@ -124,17 +122,15 @@ def test_06_standardization_only_from_admissible_data():
     cutoff = pd.Timestamp("2015-12-31 19:00", tz="UTC")
     mean, std = standardization(reference_basis(history, SITE, cutoff, 3))
     manipulated = history.copy()
-    manipulated.loc[manipulated["timestamp"] >= cutoff, VARS] = 1e6    # "Zukunft"
+    manipulated.loc[manipulated["timestamp"] >= cutoff, VARS] = 1e6
     mean2, std2 = standardization(reference_basis(manipulated, SITE, cutoff, 3))
     assert np.allclose(mean, mean2) and np.allclose(std, std2)
 
 
-# --- Analogverfahren ---------------------------------------------------------
 
 def test_07_analog_finds_planted_pattern():
     history, observations = scenario()
     params = {**PARAMS, "analog": {**PARAMS["analog"], "n_analogs": 1}}
-    # Suchmuster der Prognose vom 04.01.2016 = Muster des Kandidaten 05.01.2015
     issue = pd.Timestamp("2016-01-04 12:00").tz_localize("America/Phoenix").tz_convert("UTC")
     candidate = pd.Timestamp("2015-01-05 12:00").tz_localize("America/Phoenix").tz_convert("UTC")
     hist = history.set_index("timestamp")
@@ -147,7 +143,7 @@ def test_07_analog_finds_planted_pattern():
     predicted = forecasts.loc[(forecasts["requested_method"] == "analog")
                               & (forecasts["issue_time"] == issue), VARS].to_numpy()
     next_day = hist.loc[candidate + pd.Timedelta(hours=12): candidate + pd.Timedelta(hours=35), VARS]
-    assert np.allclose(predicted, next_day.to_numpy())                 # Folgetag des Analogs
+    assert np.allclose(predicted, next_day.to_numpy())
 
 
 def test_08_parameters_are_configurable():
@@ -174,11 +170,9 @@ def test_10_missing_observations_trigger_labelled_fallback():
     outage = observations.loc[observations["timestamp"] != issue - pd.Timedelta(hours=3)]
     forecasts, analogs, info = build_forecasts(SITE, history, outage, params=PARAMS, **TARGETS)
     fallback = forecasts.loc[forecasts["is_fallback"]]
-    # Das 48-h-Fenster überspannt zwei Tage: Die fehlende Stunde betrifft die
-    # Prognosen vom 05.01. und vom 06.01.
     affected = {issue, issue + pd.Timedelta(days=1)}
     assert set(fallback["issue_time"]) == affected and len(fallback) == 48
-    assert (fallback["method"] == "climatology").all()                 # nie als Analog ausgewiesen
+    assert (fallback["method"] == "climatology").all()
     assert (fallback["requested_method"] == "analog").all()
     assert fallback[["analog_window_hours", "n_analogs"]].isna().all().all()
     assert not affected & set(analogs["issue_time"])
@@ -205,12 +199,12 @@ def test_11_validation_rejects_defects():
         validate_weather_forecasts, forecasts.drop(index=forecasts.index[-1]), analogs, **args)
 
     leaking = analogs.copy()
-    leaking.loc[0, "analog_issue_time"] = pd.Timestamp(info["cutoff_utc"])   # Zukunft
+    leaking.loc[0, "analog_issue_time"] = pd.Timestamp(info["cutoff_utc"])
     assert "analogs_before_cutoff" in expect_error(validate_weather_forecasts, forecasts, leaking, **args)
 
     mislabelled = forecasts.copy()
     first_analog = mislabelled.index[mislabelled["requested_method"] == "analog"][0]
-    mislabelled.loc[first_analog, "is_fallback"] = True                 # Fallback als Analog
+    mislabelled.loc[first_analog, "is_fallback"] = True
     assert "analog_labels" in expect_error(validate_weather_forecasts, mislabelled, analogs, **args)
 
 

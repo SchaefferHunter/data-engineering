@@ -46,12 +46,10 @@ from src.forecast.common import forecast_schedule, reference_basis, site_timezon
 from src.validation.weather_history import VARIABLES
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-OBSERVATION_MODELS = (WEATHER_MODEL, IFS_MODEL)   # Reihenfolge = Priorität im Suchfenster
+OBSERVATION_MODELS = (WEATHER_MODEL, IFS_MODEL)
 API_TO_COLUMN = dict(zip(HOURLY_VARIABLES, VARIABLES))
 RANGES = {"air_temperature": (-60, 60), "relative_humidity": (0, 100), "shortwave_radiation": (0, 1500)}
 REQUEST_ERRORS = (requests.RequestException, ValueError, KeyError, TypeError)
-# Ausführungstoleranz: Ein Abruf, der zum Prognosezeitpunkt gestartet wird,
-# dauert Sekunden; Abrufe innerhalb dieser Spanne gelten als rechtzeitig.
 RETRIEVAL_TOLERANCE = pd.Timedelta(minutes=15)
 MODES = ("operational", "demonstration")
 
@@ -67,12 +65,12 @@ class WeatherProvision:
     site_id: str
     issue_time: pd.Timestamp
     retrieved_at: pd.Timestamp
-    method: str                 # external_forecast | analog | climatology
+    method: str
     source: str
     weather_model: str
     observation_model: str | None
     fallback_reasons: list[str]
-    data: pd.DataFrame          # target_time, horizon_hours, 3 Variablen
+    data: pd.DataFrame
     notes: list[str] = field(default_factory=list)
     archived: list[str] = field(default_factory=list)
     mode: str = "operational"
@@ -141,7 +139,7 @@ def _request_hourly(url, params, *, http_get, archive_dir, label, archived) -> p
     frame = pd.DataFrame(body["hourly"]).rename(columns={"time": "timestamp", **API_TO_COLUMN})
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
     for column in VARIABLES:
-        frame[column] = pd.to_numeric(frame[column], errors="coerce")   # null -> NaN
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
     return frame[["timestamp", *VARIABLES]]
 
 
@@ -203,7 +201,6 @@ def provide_day_ahead_weather(
         return WeatherProvision(site_id, issue_time, now, method, source, model, observation_model,
                                 list(reasons), data, notes, archived, mode)
 
-    # Priorität 1: externe Wettervorhersage
     if not timing_blocks("Externe Vorhersage"):
         try:
             forecast = _request_hourly(FORECAST_URL, _date_params(site_id, target_times),
@@ -219,7 +216,6 @@ def provide_day_ahead_weather(
             reasons.append(f"Externe Vorhersage nicht verfügbar: {type(error).__name__}: {error}")
         log.warning("Fallback: %s", reasons[-1])
 
-    # Priorität 2: Analogverfahren; Suchfenster [issue - L, issue) aus EINEM Modell
     analog = params["analog"]
     window = pd.date_range(issue_time - pd.Timedelta(hours=analog["window_hours"]),
                            periods=analog["window_hours"], freq="h")
@@ -230,7 +226,7 @@ def provide_day_ahead_weather(
             observed = _request_hourly(ARCHIVE_URL, {**_date_params(site_id, window), "models": model},
                                        http_get=http_get, archive_dir=archive_dir,
                                        label=f"window_{model}", archived=archived)
-            observed = observed.loc[observed["timestamp"].isin(window)]   # nur Stunden < issue
+            observed = observed.loc[observed["timestamp"].isin(window)]
             problem = check_hourly(observed, window)
             if problem:
                 reasons.append(f"Suchfenster {model} unvollständig: {problem}")
@@ -250,7 +246,6 @@ def provide_day_ahead_weather(
             reasons.append(f"Suchfenster {model} nicht verfügbar: {type(error).__name__}: {error}")
             log.warning("Fallback: %s", reasons[-1])
 
-    # Priorität 3: Klimatologie (nur lokale Referenzbasis)
     try:
         clim = params["climatology"]
         reference = reference_basis(history, site_id, issue_time, clim["archive_years"])
@@ -258,7 +253,7 @@ def provide_day_ahead_weather(
                                       seasonal_window_days=clim["seasonal_window_days"])
         return finish("climatology", "Historische Klimatologie (lokal)", "era5_reference",
                       None, values[0])
-    except Exception as error:   # jede Ursache -> kontrollierter Abbruch
+    except Exception as error:
         reasons.append(f"Klimatologie nicht ausführbar: {type(error).__name__}: {error}")
         log.error("Wetterbereitstellung abgebrochen: %s", reasons)
         raise WeatherProvisionError(

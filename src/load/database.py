@@ -28,7 +28,6 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
     con = duckdb.connect(str(db_path))
     try:
         con.execute("SET TimeZone = 'UTC'")
-        # Reihenfolge: site -> building -> energy -> weather
         con.execute(f"""
             CREATE TABLE site (
                 site_id VARCHAR NOT NULL,
@@ -66,8 +65,6 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
                 {pk_weather}{fk_weather}
             )
         """)
-        # ERA5-Wetterhistorie (Referenzbasis für spätere Ersatzwetterverfahren).
-        # Gleiche Typen/Einheiten wie weather; Werte sind Pflicht (keine Lücken).
         con.execute(f"""
             CREATE TABLE weather_history (
                 site_id VARCHAR NOT NULL,
@@ -78,9 +75,6 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
                 {pk_history}{fk_history}
             )
         """)
-        # Ersatzwetterprognosen, getrennt von den ERA5-Reanalysedaten.
-        # requested_method: angeforderter Prognosestrom; method: tatsächlich
-        # verwendetes Verfahren (Fallback: climatology + is_fallback = TRUE).
         con.execute(f"""
             CREATE TABLE weather_forecast (
                 site_id VARCHAR NOT NULL,
@@ -100,7 +94,6 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
                 {pk_forecast}{fk_site}
             )
         """)
-        # Gewählte Analogtage je Analogprognose (Nachvollziehbarkeit, Leckageprüfung)
         con.execute(f"""
             CREATE TABLE weather_forecast_analogs (
                 site_id VARCHAR NOT NULL,

@@ -72,7 +72,7 @@ def git_state() -> dict:
 
 def check_archive(raw_path: Path, site_id: str) -> None:
     """Archiv-Prüfsumme und die für unsere Transformation wichtigen Parameter prüfen."""
-    verify_weather_archive(raw_path, site_id)  # ERA5, UTC, Standort, SHA-256
+    verify_weather_archive(raw_path, site_id)
 
 
 def prepare(site_id: str, raw_path: Path) -> dict:
@@ -81,7 +81,6 @@ def prepare(site_id: str, raw_path: Path) -> dict:
         raise ValueError(f"Standort ist nicht konfiguriert: {site_id}")
     check_archive(raw_path, site_id)
 
-    # Extract / vorbereitete BDG2-Rohdateien lesen
     metadata = pd.read_csv(METADATA_CSV)
     electricity = pd.read_csv(
         ELECTRICITY_CSV,
@@ -91,13 +90,11 @@ def prepare(site_id: str, raw_path: Path) -> dict:
     if not building_ids:
         raise ValueError(f"Keine Strommessreihen für Standort {site_id} gefunden.")
 
-    # Aus dem Data Profiling abgeleitete Selektionsregeln
     selection = check_completeness(electricity, building_ids)
     selected_ids = selection.loc[selection["selected"], "building_id"].tolist()
     if not selected_ids:
         raise ValueError("Keine Gebäude bestehen die Vollständigkeitsfilter.")
 
-    # Transform
     sites = transform_sites(metadata, [site_id])
     buildings = transform_buildings(metadata, selected_ids)
     energy = transform_electricity(
@@ -105,11 +102,10 @@ def prepare(site_id: str, raw_path: Path) -> dict:
         selected_ids,
         source_utc_offset_hours=SITE_CONFIG[site_id]["source_utc_offset_hours"],
     )
-    weather = transform_weather(raw_path)  # liest nur aus dem Raw Layer
+    weather = transform_weather(raw_path)
     if set(weather["site_id"].unique()) != {site_id}:
         raise ValueError("Wetterdaten enthalten einen anderen Standort.")
 
-    # Validate: Probleme vor dem Laden abbrechen
     quality = validate_weather(weather)
     coverage = validate_weather_coverage(weather, raw_path)
     error_fields = ("duplicates", "invalid_intervals", "invalid_humidity", "negative_radiation")
@@ -135,8 +131,6 @@ def prepare(site_id: str, raw_path: Path) -> dict:
 
 def prepare_weather_history(site_id: str, raw_path: Path, history_dir: Path) -> tuple:
     """Wetterhistorie aus dem Archiv lesen und vollständig validieren (H1-H12)."""
-    # Koordinaten der Historie (Konfiguration) müssen denen des
-    # Korpus-Wetterabrufs entsprechen, damit beide denselben Ort beschreiben.
     corpus_params = json.loads(
         raw_path.with_name(raw_path.name.replace(".raw.json", ".metadata.json"))
         .read_text(encoding="utf-8")
@@ -147,10 +141,9 @@ def prepare_weather_history(site_id: str, raw_path: Path, history_dir: Path) -> 
     ):
         raise ValueError("Koordinaten in SITE_CONFIG weichen vom Korpus-Wetterabruf ab.")
 
-    history, archives = read_weather_history(site_id, history_dir)  # Archivprüfung je Jahr
+    history, archives = read_weather_history(site_id, history_dir)
     log.info("Wetterhistorie: %d Jahresarchive geprüft (SHA-256, Parameter) – OK", len(archives))
     summary = validate_weather_history(history, site_id=site_id, archives=archives)
-    # Archivintegrität und Herkunft wurden je Jahr in read_weather_history geprüft.
     summary["archives_verified"] = len(archives)
     summary["checks"] = {
         "archive_integrity_sha256": True,
@@ -177,7 +170,7 @@ def prepare_weather_forecast(site_id: str, history: pd.DataFrame, weather: pd.Da
         site_id=site_id,
         n_analogs=FORECAST_PARAMS["analog"]["n_analogs"],
         cutoff=pd.Timestamp(info["cutoff_utc"]),
-        expect_complete_observations=True,   # Regelfall: kein Fallback erlaubt
+        expect_complete_observations=True,
     )
     log.info(
         "Ersatzwetterprognosen: %d Prognosen je Verfahren, %d Fallbacks, Prüfungen bestanden %s",
@@ -189,7 +182,6 @@ def prepare_weather_forecast(site_id: str, history: pd.DataFrame, weather: pd.Da
 def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     started = perf_counter()
 
-    # Herkunft vor jeder Verarbeitung festhalten (Manifest + Protokoll)
     provenance = {
         "site_id": site_id,
         "inputs_sha256": {
@@ -221,7 +213,6 @@ def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     )
     provenance["weather_forecast_params"] = FORECAST_PARAMS
 
-    # Load: DB wird vorläufig neu aufgebaut und nur nach Erfolg ersetzt
     counts = rebuild_database(
         data["sites"], data["buildings"], data["energy"], data["weather"],
         weather_history=history,
@@ -232,13 +223,11 @@ def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     log.info("weather_forecast: %d Zeilen, weather_forecast_analogs: %d Zeilen geladen",
              counts["weather_forecast"], counts["weather_forecast_analogs"])
 
-    # Export: eigene vorläufige Parquet-Datei, nach Prüfung ersetzt
     db_path = ROOT / "corpus" / "energy.duckdb"
     export_result = export_parquet(db_path, provenance=provenance)
     log.info("Parquet exportiert: %d Zeilen, Split %s, sha256=%s",
              export_result["rows"], export_result["split_counts"], export_result["sha256"])
 
-    # Finaler Day-Ahead-Korpus; der Referenzexport bleibt unverändert
     day_ahead = export_day_ahead_corpus(
         db_path, Path(export_result["path"]), provenance=provenance
     )
@@ -295,8 +284,6 @@ def main() -> None:
     try:
         run(args.site, raw_path.resolve(), history_dir.resolve())
     except Exception:
-        # Datenbank, Export und Bericht werden jeweils nur nach erfolgreicher
-        # Prüfung ersetzt; Schritte nach dem Fehler wurden nicht ausgeführt.
         log.exception(
             "Lauf abgebrochen – nur bis zum Fehler erfolgreich abgeschlossene "
             "Schritte wurden veröffentlicht (siehe Protokoll oben)"

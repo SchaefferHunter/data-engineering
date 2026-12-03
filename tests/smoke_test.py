@@ -31,7 +31,7 @@ def main():
 
     sites = pd.DataFrame({
         "site_id": ["Fox"], "lat": [33.424425], "long": [-111.92814],
-        "timezone": ["US/Mountain"]  # wird bewusst ignoriert
+        "timezone": ["US/Mountain"]
     })
     buildings = pd.DataFrame({
         "building_id": ["Fox_test_1"], "site_id": ["Fox"],
@@ -59,7 +59,7 @@ def main():
         assert before == (17544, 17543), before
 
         bad_buildings = buildings.copy()
-        bad_buildings.loc[0, "sqm"] = 0  # Validierung muss abbrechen
+        bad_buildings.loc[0, "sqm"] = 0
         try:
             rebuild_database(sites, bad_buildings, energy, weather, target_path=target)
         except ValueError:
@@ -114,7 +114,6 @@ def weather_history_part(sites, buildings, energy, weather):
                     WHERE table_name = 'weather_history'
                 """).fetchall()
             }
-            # Vergleich in SQL (keine Rückgabe von TIMESTAMPTZ nach Python nötig)
             overlapping = con.execute(
                 "SELECT COUNT(*) FROM weather_history WHERE timestamp >= CAST(? AS TIMESTAMPTZ)",
                 [study_window_utc("Fox")[0].isoformat()],
@@ -129,14 +128,11 @@ def weather_history_part(sites, buildings, energy, weather):
         assert {"PRIMARY KEY", "FOREIGN KEY"} <= constraints, constraints
         assert overlapping == 0, overlapping
 
-        # Bestehende Korpuserstellung unverändert: Export mit und ohne
-        # Historie muss byte-identisch sein.
         export_without = export_parquet(without)
         export_with = export_parquet(target)
         assert export_with["sha256"] == export_without["sha256"]
         assert sha256(Path(export_with["path"])) == sha256(Path(export_without["path"]))
 
-        # Fehler in der Historie: veröffentlichte DB bleibt unverändert.
         before = sha256(target)
         bad_history = history.copy()
         bad_history.loc[10, "relative_humidity"] = 150.0
@@ -198,26 +194,23 @@ def weather_forecast_part(sites, buildings, energy):
         assert [c[0] for c in columns][:7] == [
             "site_id", "requested_method", "method", "is_fallback",
             "issue_time", "target_time", "horizon_hours"], columns
-        assert len(set(constraints)) == 4, constraints   # PK + FK für beide Tabellen
+        assert len(set(constraints)) == 4, constraints
         assert fallbacks == 0
 
-        # Bestehende Korpuserstellung unverändert (Export mit/ohne Prognosen)
         assert export_parquet(target)["sha256"] == export_parquet(without)["sha256"]
 
-        # Finaler Day-Ahead-Korpus; Referenzexport bleibt byte-identisch
         from src.load.day_ahead_export import COLUMN_ROLES, export_day_ahead_corpus
         training = target.parent / "training_corpus.parquet"
         reference_hash = sha256(training)
         day_ahead = export_day_ahead_corpus(target, training)
         assert sha256(training) == reference_hash
         assert day_ahead["rows"] == EXPECTED_HOURS and all(day_ahead["checks"].values())
-        assert day_ahead["missing_lag_values"]["consumption_lag_168h"] >= 168   # erste Woche
+        assert day_ahead["missing_lag_values"]["consumption_lag_168h"] >= 168
         columns = pd.read_parquet(day_ahead["path"]).columns
         assert set(columns) == {c for cols in COLUMN_ROLES.values() for c in cols}
         assert {"era5_air_temperature", "analog_air_temperature"} <= set(columns)
-        assert "air_temperature" not in columns     # primär/alternativ eindeutig benannt
+        assert "air_temperature" not in columns
 
-        # Fehlerhafte Prognose: veröffentlichte DB bleibt unverändert
         before = sha256(target)
         broken = forecasts.copy()
         broken.loc[0, "air_temperature"] = float("nan")

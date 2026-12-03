@@ -52,8 +52,6 @@ def forecast_schedule(
 
     rows = []
     for target_date, issue_time in zip(target_dates, issue_times):
-        # Bei Sommerzeit hätte ein lokaler Tag 23 oder 25 Stunden. Das ist für
-        # diesen Entwicklungsschritt bewusst nicht unterstützt (Fox: keine Sommerzeit).
         midnight = target_date.tz_localize(tz).tz_convert("UTC")
         next_midnight = (target_date + pd.Timedelta(days=1)).tz_localize(tz).tz_convert("UTC")
         if next_midnight - midnight != pd.Timedelta(hours=HOURS_PER_DAY):

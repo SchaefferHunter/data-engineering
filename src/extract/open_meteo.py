@@ -6,13 +6,10 @@ import hashlib
 from pathlib import Path
 from datetime import datetime, timezone
 
-# Gemeinsame Abrufparameter für Korpus-Wetter und Wetterhistorie.
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 HOURLY_VARIABLES = ("temperature_2m", "relative_humidity_2m", "shortwave_radiation")
 WEATHER_MODEL = "era5"
 API_TIMEZONE = "UTC"
-# Alternative Quelle für die jüngste Vergangenheit: ECMWF IFS (9 km), laut
-# Open-Meteo ab 2017 und ohne Verzögerung verfügbar (ERA5: ca. 5 Tage Verzug).
 IFS_MODEL = "ecmwf_ifs"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -47,31 +44,24 @@ def extract_weather(
         "timezone": API_TIMEZONE
     }
 
-    # 1. API-Anfrage
     response = http_get(url, params=params, timeout=60)
     response.raise_for_status()
 
-    # Prüfen, ob die Antwort gültiges JSON enthält
     response.json()
 
-    # 2. Ablageverzeichnis ermitteln (ERA5 unverändert, andere Modelle getrennt)
     raw_dir = archive_directory(site_id, model)
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    # 3. Eindeutige Kennung für den Abruf
     fetched_at = datetime.now(timezone.utc)
     run_id = fetched_at.strftime("%Y%m%dT%H%M%S%fZ")
 
-    # 4. Originalantwort archivieren
     raw_bytes = response.content
     raw_path = raw_dir / f"{run_id}.raw.json"
 
     raw_path.write_bytes(raw_bytes)
 
-    # 5. SHA-256-Prüfsumme berechnen
     checksum = hashlib.sha256(raw_bytes).hexdigest()
 
-    # 6. Metadaten dokumentieren (Modell steht in params["models"])
     metadata = {
         "site_id": site_id,
         "url": response.url,
@@ -87,7 +77,6 @@ def extract_weather(
         encoding="utf-8"
     )
 
-    # 7. Pfad zur archivierten Rohdatei zurückgeben
     return raw_path
 
 

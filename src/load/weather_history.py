@@ -20,7 +20,6 @@ def load_weather_history(db_path: Path, history: pd.DataFrame) -> None:
     require_utc(history)
     df = history[COLUMNS].copy()
     for column in VARIABLES:
-        # Gleiche Datentypen wie Tabelle weather (DOUBLE)
         df[column] = pd.to_numeric(df[column], errors="raise").astype("float64")
 
     for site_id in sorted(df["site_id"].dropna().unique()):

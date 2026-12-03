@@ -46,15 +46,12 @@ def validate_weather_history(
     corpus_start, _ = study_window_utc(site_id)
     checks: dict[str, bool] = {}
 
-    # H1-H3 Archivintegrität, Herkunft, Vollständigkeit: werden je Jahr in
-    # verify_year_archive geprüft; hier nur noch die Anzahl der Jahre.
     if archives is not None:
         checks["archive_completeness"] = (
             sorted(a["year"] for a in archives) == years
             and all(a.get("sha256") for a in archives)
         )
 
-    # H4 Datentypen: UTC-Zeitstempel, numerische und endliche Werte
     utc_ok = (
         isinstance(history["timestamp"].dtype, pd.DatetimeTZDtype)
         and str(history["timestamp"].dt.tz) == "UTC"
@@ -69,12 +66,9 @@ def validate_weather_history(
     if not (utc_ok and numeric_ok):
         raise ValueError(f"weather_history: ungültige Datentypen {checks}")
 
-    # H5 Referenzielle Zuordnung zum Standort
     sites = sorted(history["site_id"].dropna().unique())
     checks["site_reference"] = sites == [site_id] and history["site_id"].notna().all()
 
-    # H6-H9 Bestehende Wetterprüfung wiederverwenden (Q5/Q7):
-    # fehlende Werte, Duplikate, Stundenabstände, Wertebereiche
     basic = validate_weather(history)
     missing_values = {c: int(basic["missing_values"][c]) for c in VARIABLES}
     checks["no_missing_values"] = sum(missing_values.values()) == 0
@@ -82,8 +76,6 @@ def validate_weather_history(
     checks["humidity_0_to_100"] = basic["invalid_humidity"] == 0
     checks["radiation_non_negative"] = basic["negative_radiation"] == 0
 
-    # H10 Vollständiges Stundenraster als Mengenvergleich: Eine fehlende und
-    # eine doppelte Stunde würden sich bei einem reinen Zeilenzähler aufheben.
     expected_index = pd.date_range(start, end, freq="h", inclusive="left")
     actual_index = pd.DatetimeIndex(history["timestamp"].unique())
     missing_hours = expected_index.difference(actual_index)
@@ -94,13 +86,10 @@ def validate_weather_history(
         and basic["invalid_intervals"] == 0 and len(history) == hours
     )
 
-    # H11 Zeitliche Trennung vom Korpuszeitraum (Tabelle weather)
     checks["no_overlap_with_corpus"] = (
         end <= corpus_start and history["timestamp"].max() < corpus_start
     )
 
-    # Einheitlich Python-bool (pandas/numpy liefern teils numpy.bool_,
-    # das sich nicht als JSON in den Qualitätsbericht schreiben lässt).
     checks = {name: bool(ok) for name, ok in checks.items()}
     failed = [name for name, ok in checks.items() if not ok]
     if failed:

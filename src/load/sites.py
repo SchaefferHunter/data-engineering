@@ -23,7 +23,6 @@ def load_sites(db_path: Path, sites: pd.DataFrame) -> None:
     df["iana_timezone"] = df["site_id"].map(
         lambda site: SITE_CONFIG[site]["iana_timezone"]
     )
-    # Eine vorhandene BDG2-Spalte 'timezone' wird absichtlich NICHT geladen.
     df["latitude"] = pd.to_numeric(df["latitude"], errors="raise")
     df["longitude"] = pd.to_numeric(df["longitude"], errors="raise")
 

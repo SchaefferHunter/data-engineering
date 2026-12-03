@@ -21,20 +21,20 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from src.config import FORECAST_PARAMS, TEST_YEAR  # noqa: E402
-from src.evaluation.forecast_evaluation import (  # noqa: E402
+from src.config import FORECAST_PARAMS, TEST_YEAR
+from src.evaluation.forecast_evaluation import (
     LABELS, ROOT, load_inputs, metrics, table, with_errors,
 )
-from src.extract.open_meteo import IFS_MODEL, archive_directory, verify_weather_archive  # noqa: E402
-from src.forecast.common import forecast_schedule, reference_basis, site_timezone  # noqa: E402
-from src.forecast.forecasts import build_forecasts  # noqa: E402
-from src.forecast.persistence import persistence_forecast  # noqa: E402
-from src.transform.weather import transform_weather  # noqa: E402
-from src.validation.weather_history import VARIABLES  # noqa: E402
+from src.extract.open_meteo import IFS_MODEL, archive_directory, verify_weather_archive
+from src.forecast.common import forecast_schedule, reference_basis, site_timezone
+from src.forecast.forecasts import build_forecasts
+from src.forecast.persistence import persistence_forecast
+from src.transform.weather import transform_weather
+from src.validation.weather_history import VARIABLES
 
 OUTPUT_DIR = ROOT / "output" / "ifs_comparison"
 
@@ -80,15 +80,13 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     ifs, ifs_metadata, ifs_path = latest_ifs_archive(site_id)
     era5_all = pd.concat([history, weather], ignore_index=True)
 
-    # 1) Modellunterschiede im gemeinsamen Zeitraum
     differences, bias_by_hour, period = model_differences(
         weather[["timestamp", *VARIABLES]], ifs[["timestamp", *VARIABLES]], site_id)
 
-    # 2) Analogverfahren mit ERA5- bzw. IFS-Suchfenster (keine Modellmischung)
     era5_run, era5_analogs, _ = build_forecasts(site_id, history, era5_all)
     ifs_run, ifs_analogs, info = build_forecasts(site_id, history, ifs)
     truth = weather[["timestamp", *VARIABLES]]
-    local_year = lambda f: f["target_time"].dt.tz_convert(site_timezone(site_id)).dt.year  # noqa: E731
+    local_year = lambda f: f["target_time"].dt.tz_convert(site_timezone(site_id)).dt.year
     ifs_ok = ifs_run.loc[(ifs_run["requested_method"] == "analog") & ~ifs_run["is_fallback"]
                          & (local_year(ifs_run) == TEST_YEAR)]
     common = set(ifs_ok["target_time"])
@@ -101,7 +99,6 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
     reference30 = reference_basis(history, site_id, schedule["issue_time"].min(), 30)
     sigma = {v: float(reference30[v].std(ddof=0)) for v in VARIABLES}
 
-    # Persistenz (ERA5) auf denselben Zielstunden: alle Verfahren auf identischer Basis
     persistence = persistence_forecast(era5_all, all_targets.loc[all_targets["target_time"].isin(common)])
     if not persistence["available"].all():
         raise ValueError("Persistenz: Quellstunden fehlen")
@@ -148,7 +145,7 @@ def run(site_id: str = "Fox", db_path: Path = ROOT / "corpus" / "energy.duckdb",
         "test_year": TEST_YEAR,
         "compared_target_hours": len(common),
         "compared_target_days": len(common) // 24,
-        "identical_target_hours_all_variants": True,   # geprüft (Abbruch sonst)
+        "identical_target_hours_all_variants": True,
         "excluded_target_days_ifs_window_incomplete": excluded_days,
         "parameters": FORECAST_PARAMS,
         "rmse_change_ifs_minus_era5_input": delta,

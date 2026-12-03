@@ -214,10 +214,9 @@ def export_day_ahead_corpus(db_path: Path, training_path: Path, *, provenance: d
 
 def _validate(con, temp_path: Path, training_path: Path) -> dict:
     """Prüfregeln D1-D10 des Day-Ahead-Korpus; Abbruch bei jedem Verstoß."""
-    # Views erlauben keine Parameter; nur der selbst erzeugte Pfad wird eingebettet.
     temp_sql = temp_path.as_posix().replace("'", "''")
     con.execute(f"CREATE OR REPLACE TEMP VIEW corpus AS SELECT * FROM read_parquet('{temp_sql}')")
-    one = lambda sql, *p: con.execute(sql, list(p)).fetchone()[0]  # noqa: E731
+    one = lambda sql, *p: con.execute(sql, list(p)).fetchone()[0]
     checks = {}
     rows = one("SELECT COUNT(*) FROM corpus")
     checks["rows_match_reference"] = rows == one(
@@ -225,7 +224,6 @@ def _validate(con, temp_path: Path, training_path: Path) -> dict:
     checks["unique_building_target"] = one(
         "SELECT COUNT(*) FROM (SELECT building_id, target_time FROM corpus "
         "GROUP BY ALL HAVING COUNT(*) > 1)") == 0
-    # Prognosezeitpunkt: Vortag 12:00 lokal, Horizont 12-35 h
     checks["issue_time_and_horizon"] = one(f"""
         SELECT COUNT(*) FROM corpus AS c JOIN site AS s ON s.site_id = c.site_id
         WHERE c.issue_time IS NULL
@@ -233,11 +231,9 @@ def _validate(con, temp_path: Path, training_path: Path) -> dict:
            OR CAST(timezone(s.iana_timezone, c.target_time) AS DATE)
               - CAST(timezone(s.iana_timezone, c.issue_time) AS DATE) <> 1
            OR c.horizon_hours NOT BETWEEN 12 AND 35""") == 0
-    # Zeitliche Verfügbarkeit: Quellintervall [tau-L, tau-L+1h) endet vor/zum Prognosezeitpunkt
     checks["lags_available_at_issue_time"] = all(
         one(f"SELECT COUNT(*) FROM corpus WHERE target_time - INTERVAL {h - 1} HOUR > issue_time") == 0
         for h in LAG_HOURS)
-    # Unabhängige SQL-Gegenprobe der pandas-Lags (je Gebäude, exakter Zeitstempel)
     lag_mismatch = 0
     for h in (168, 336):
         lag_mismatch += one(f"""
@@ -254,7 +250,6 @@ def _validate(con, temp_path: Path, training_path: Path) -> dict:
         WHERE abs(coalesce(c.consumption_mean_4w_same_hour, -1)
                   - coalesce((e1.consumption + e2.consumption + e3.consumption + e4.consumption) / 4, -1)) > 1e-9""")
     checks["lags_match_independent_sql"] = lag_mismatch == 0
-    # Primäre Wetterfeatures = ERA5-Tabelle weather; Ersatzprognosen vollständig
     checks["era5_equals_weather_table"] = one("""
         SELECT COUNT(*) FROM corpus AS c LEFT JOIN weather AS w
           ON w.site_id = c.site_id AND w.timestamp = c.target_time
@@ -279,8 +274,6 @@ def _validate(con, temp_path: Path, training_path: Path) -> dict:
     trainable = dict(con.execute(
         "SELECT split, COUNT(*) FILTER (WHERE is_trainable) FROM corpus GROUP BY split ORDER BY split"
     ).fetchall())
-    # Exklusive Aufschlüsselung der nicht trainierbaren Zeilen. Anlaufphase:
-    # die ersten max(LAG_HOURS) = 672 h nach Korpusbeginn (BDG2 beginnt 2016).
     startup = f"target_time < (SELECT MIN(target_time) FROM corpus) + INTERVAL {max(LAG_HOURS)} HOUR"
     breakdown = con.execute(f"""
         SELECT

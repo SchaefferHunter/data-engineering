@@ -33,8 +33,6 @@ def _crop_to_period(
     weather: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Strom und Wetter anhand der BDG2-Zeitannahmen auf 17544 Stunden kürzen."""
-    # Strukturfehler vor dem Zuschneiden prüfen, statt sie durch Filterung
-    # unbemerkt verschwinden zu lassen.
     required = (
         (sites, ["site_id"]),
         (buildings, ["building_id", "site_id"]),
@@ -55,7 +53,6 @@ def _crop_to_period(
     if unknown_sites:
         raise ValueError(f"Unkonfigurierte Standorte: {sorted(unknown_sites)}")
 
-    # Nicht bekannte Zuordnungen dürfen beim Zuschneiden nicht verschwinden.
     site_by_building = dict(zip(buildings["building_id"], buildings["site_id"]))
     if buildings["building_id"].duplicated().any():
         raise ValueError("building: doppelte Gebäude-IDs")
@@ -131,8 +128,6 @@ def _populate_and_verify(
         if counts != expected:
             raise ValueError(f"Nachprüfung fehlgeschlagen: ist={counts}, soll={expected}")
         if weather_history is not None:
-            # Zeitliche Trennung im Zielsystem: Jede Historienstunde muss vor
-            # der ersten Korpus-Wetterstunde desselben Standorts liegen.
             overlap = con.execute("""
                 SELECT COUNT(*)
                 FROM weather_history AS h
@@ -145,7 +140,6 @@ def _populate_and_verify(
                 raise ValueError(
                     f"weather_history überschneidet sich mit weather ({overlap} Stunden)"
                 )
-        # Checkpoint synchronisiert evtl. verbliebene WAL-Daten in die DB-Datei.
         con.execute("CHECKPOINT")
     finally:
         con.close()
@@ -175,7 +169,7 @@ def rebuild_database(
         target_path = Path(__file__).resolve().parents[2] / "corpus" / "energy.duckdb"
     target = Path(target_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    stage = _new_staging_path(target)   # gleicher Ordner => gleicher Datenträger
+    stage = _new_staging_path(target)
 
     try:
         energy_trimmed, weather_trimmed = _crop_to_period(
@@ -187,8 +181,6 @@ def rebuild_database(
             weather_history=weather_history,
             weather_forecast=weather_forecast,
         )
-        # Keine DB-Verbindungen mehr offen halten; auch nicht auf target.
-        # Bei Fehlschlag (z. B. Windows-Dateisperre) bleibt target unverändert.
         os.replace(stage, target)
         return counts
     finally:

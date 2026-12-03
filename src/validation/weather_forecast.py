@@ -18,7 +18,6 @@ from src.forecast.forecasts import ANALOG_COLUMNS, FORECAST_COLUMNS
 from src.validation.weather_history import VARIABLES
 
 KEY = ["issue_time", "target_time"]
-# Letzte Zielstunde (23:00 des Folgetags) relativ zum Prognosezeitpunkt
 LAST_HORIZON = 24 - FORECAST_ISSUE_HOUR_LOCAL + 23
 
 
@@ -51,8 +50,6 @@ def validate_weather_forecasts(
         forecasts["requested_method"]) == set(streams)
     checks["site_reference"] = set(forecasts["site_id"]) == {site_id}
 
-    # P1-P4 Zeitraster: gleiche Zielstunden für beide Verfahren, je Prognose
-    # 24 Stunden des Folgetags, Prognosezeitpunkt 12:00 lokal, Horizont 12-35 h
     for method, stream in streams.items():
         issue_local = stream["issue_time"].dt.tz_convert(tz).dt.tz_localize(None)
         target_local = stream["target_time"].dt.tz_convert(tz).dt.tz_localize(None)
@@ -73,14 +70,11 @@ def validate_weather_forecasts(
     checks["identical_target_hours"] = set(streams["climatology"]["target_time"]) == set(
         streams["analog"]["target_time"])
 
-    # P5 Werte: vollständig, endlich, physikalisch plausibel
     values = forecasts[VARIABLES].to_numpy(dtype=float)
     checks["finite_values"] = bool(np.isfinite(values).all())
     checks["humidity_0_to_100"] = bool(forecasts["relative_humidity"].between(0, 100).all())
     checks["radiation_non_negative"] = bool((forecasts["shortwave_radiation"] >= 0).all())
 
-    # P6-P8 Kennzeichnung: Klimatologie bleibt Klimatologie; ein Fallback ist
-    # nie eine Analogprognose und entspricht exakt der Klimatologie
     clim, analog = streams["climatology"], streams["analog"]
     checks["climatology_labels"] = bool(
         (clim["method"] == "climatology").all() and (~clim["is_fallback"]).all()
@@ -104,8 +98,6 @@ def validate_weather_forecasts(
         fallback_issues == 0 if expect_complete_observations else fallback_issues > 0
     )
 
-    # P9-P12 Analoge: genau k je Analogprognose, keine für Fallbacks,
-    # Folgetage der Analoge vollständig vor dem Stichtag (kein Datenleck)
     analog_issues = set(regular["issue_time"])
     per_issue = analogs.groupby("issue_time")["rank"].apply(lambda r: sorted(r.tolist()))
     checks["analogs_per_issue"] = set(analogs["issue_time"]) == analog_issues and all(

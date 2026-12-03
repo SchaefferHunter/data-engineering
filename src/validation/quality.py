@@ -10,27 +10,21 @@ def check_completeness(
     min_year: float = 0.90
 ) -> pd.DataFrame:
 
-    # Nur benötigte Daten auswählen
     data = electricity[["timestamp"] + building_ids].copy()
 
-    # Jahr aus dem Zeitstempel extrahieren
     years = pd.to_datetime(data["timestamp"]).dt.year
 
-    # Gesamtvollständigkeit pro Gebäude
     total = data[building_ids].notna().mean()
 
-    # Vollständigkeit pro Gebäude und Jahr
     yearly = data[building_ids].notna().groupby(years).mean().T
     yearly.columns = [
         f"completeness_{year}" for year in yearly.columns
     ]
 
-    # Qualitätsbericht erstellen
     report = pd.DataFrame({
         "completeness_total": total
     }).join(yearly)
 
-    # Qualitätskriterien anwenden
     report["selected"] = (
         (report["completeness_total"] >= min_total)
         & (yearly >= min_year).all(axis=1)
@@ -50,7 +44,6 @@ def validate_weather(df: pd.DataFrame) -> dict:
         "shortwave_radiation"
     ]
 
-    # 1. Schema prüfen
     missing_columns = set(required_columns) - set(df.columns)
 
     if missing_columns:
@@ -59,22 +52,18 @@ def validate_weather(df: pd.DataFrame) -> dict:
     if df.empty:
         raise ValueError("Der Wetterdatensatz ist leer.")
 
-    # 2. UTC-Zeitstempel prüfen
     if (
         not isinstance(df["timestamp"].dtype, pd.DatetimeTZDtype)
         or str(df["timestamp"].dt.tz) != "UTC"
     ):
         raise ValueError("Zeitstempel müssen in UTC vorliegen.")
 
-    # 3. Fehlende Werte zählen
     missing_values = df[required_columns].isna().sum().to_dict()
 
-    # 4. Duplikate prüfen
     duplicates = df.duplicated(
         subset=["site_id", "timestamp"]
     ).sum()
 
-    # 5. Stündliche Zeitabstände je Standort prüfen
     sorted_df = df.sort_values(["site_id", "timestamp"])
 
     intervals = (
@@ -87,7 +76,6 @@ def validate_weather(df: pd.DataFrame) -> dict:
         intervals != pd.Timedelta(hours=1)
     ).sum()
 
-    # 6. Plausibilitätsprüfungen
     invalid_humidity = (
         df["relative_humidity"].notna()
         & ~df["relative_humidity"].between(0, 100)
@@ -112,7 +100,6 @@ def validate_weather_coverage(
     raw_path: Path
 ) -> dict:
 
-    # Metadaten der archivierten API-Anfrage laden
     metadata_path = raw_path.with_name(
         raw_path.name.replace(".raw.json", ".metadata.json")
     )
@@ -125,7 +112,6 @@ def validate_weather_coverage(
     if params["timezone"] != "UTC":
         raise ValueError("API-Zeitstempel müssen UTC sein.")
 
-    # Erwartete Zeitachse aus dem Abrufzeitraum
     start = pd.Timestamp(params["start_date"], tz="UTC")
     end = pd.Timestamp(params["end_date"], tz="UTC")
 

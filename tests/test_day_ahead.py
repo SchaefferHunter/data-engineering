@@ -32,7 +32,7 @@ def test_01_lags_per_building_exact_hours():
     t = pd.Timestamp("2016-01-01 07:00", tz="UTC") + pd.Timedelta(hours=800)
     row_a, row_b = features.loc[("A", t)], features.loc[("B", t)]
     assert row_a["consumption_lag_168h"] == 800 - 168 and row_a["consumption_lag_336h"] == 800 - 336
-    assert row_b["consumption_lag_168h"] == 100_000 + 800 - 168      # keine Gebäudevermischung
+    assert row_b["consumption_lag_168h"] == 100_000 + 800 - 168
     assert row_a["consumption_mean_4w_same_hour"] == np.mean([800 - h for h in (168, 336, 504, 672)])
     assert row_a["consumption_lag_count_4w"] == 4
 
@@ -40,9 +40,9 @@ def test_01_lags_per_building_exact_hours():
 def test_02_start_of_period_has_no_history():
     features = consumption_lag_features(energy_frame())
     a = features.loc[features["building_id"] == "A"].reset_index(drop=True)
-    assert a.loc[:167, "consumption_lag_168h"].isna().all()           # erste Woche
+    assert a.loc[:167, "consumption_lag_168h"].isna().all()
     assert a.loc[168, "consumption_lag_168h"] == 0
-    assert a.loc[:671, "consumption_mean_4w_same_hour"].isna().all()  # erste vier Wochen
+    assert a.loc[:671, "consumption_mean_4w_same_hour"].isna().all()
     assert a.loc[672, "consumption_mean_4w_same_hour"] == np.mean([504, 336, 168, 0])
 
 
@@ -61,11 +61,9 @@ def test_03_gaps_stay_empty_without_imputation():
 
 def test_04_lags_available_at_issue_time():
     _, targets = forecast_schedule("Fox")
-    # Quellintervall [tau - L, tau - L + 1 h) muss spätestens zum Prognosezeitpunkt enden
     for hours in (168, 336, 504, 672):
         end_of_source = targets["target_time"] - pd.Timedelta(hours=hours - 1)
         assert (end_of_source <= targets["issue_time"]).all(), hours
-    # Ein lag_24h wäre für Nachmittagsstunden unzulässig
     assert not (targets["target_time"] - pd.Timedelta(hours=23) <= targets["issue_time"]).all()
 
 
@@ -74,8 +72,8 @@ def test_05_persistence_uses_only_known_hours():
     source = persistence_source_times(targets)
     assert (source < targets["issue_time"]).all()
     local = source.dt.tz_convert("America/Phoenix")
-    assert str(local.iloc[8]) == "2016-01-04 08:00:00-07:00"    # 08:00 <- Prognosetag
-    assert str(local.iloc[15]) == "2016-01-03 15:00:00-07:00"   # 15:00 <- Vortag
+    assert str(local.iloc[8]) == "2016-01-04 08:00:00-07:00"
+    assert str(local.iloc[15]) == "2016-01-03 15:00:00-07:00"
     observations = pd.DataFrame({"timestamp": source, "air_temperature": 1.0,
                                  "relative_humidity": 2.0, "shortwave_radiation": 3.0})
     result = persistence_forecast(observations.iloc[1:], targets)
@@ -95,7 +93,7 @@ def test_06_extract_weather_model_parameter_and_archive():
 
     original = open_meteo.PROJECT_ROOT
     with TemporaryDirectory() as temp:
-        open_meteo.PROJECT_ROOT = Path(temp)       # nie ins echte Datenverzeichnis schreiben
+        open_meteo.PROJECT_ROOT = Path(temp)
         try:
             seen = {}
             path = open_meteo.extract_weather(

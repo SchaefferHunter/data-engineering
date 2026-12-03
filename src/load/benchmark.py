@@ -35,7 +35,6 @@ def benchmark_load(
     corpus_dir = Path(corpus_dir)
     corpus_dir.mkdir(parents=True, exist_ok=True)
 
-    # Die identische Zuschneidung wird bei allen Messungen verwendet.
     energy_cut, weather_cut = _crop_to_period(sites, buildings, energy, weather)
     expected = {
         "site": len(sites), "building": len(buildings),
@@ -43,12 +42,10 @@ def benchmark_load(
     }
     results = []
     for run in range(1, repeats + 1):
-        # Abwechselnde Reihenfolge, damit Cache-Effekte nicht einseitig wirken.
         order = (True, False) if run % 2 else (False, True)
         for enabled in order:
             stage = _new_staging_path(corpus_dir / "benchmark.duckdb")
             try:
-                # DDL und Zuschnitt bewusst NICHT mitstoppen.
                 create_database(stage, with_constraints=enabled)
                 start = perf_counter()
                 load_sites(stage, sites)
@@ -56,8 +53,6 @@ def benchmark_load(
                 load_energy(stage, energy_cut)
                 load_weather(stage, weather_cut)
                 duration = perf_counter() - start
-                # Gleiche Python-Validierungen in allen Messläufen.
-                # Danach die resultierenden Zeilenzahlen kontrollieren.
                 with duckdb.connect(str(stage), read_only=True) as con:
                     counts = {
                         table: con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -88,7 +83,6 @@ def summarize(results: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    # Import hier, damit main.py nicht beim Import dieses Moduls geladen wird.
     from main import ROOT, prepare
 
     parser = argparse.ArgumentParser(description="Ladezeit mit/ohne PK/FK messen")
