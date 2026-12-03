@@ -18,6 +18,8 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
     fk_building = ", FOREIGN KEY (site_id) REFERENCES site(site_id)" if with_constraints else ""
     fk_energy = ", FOREIGN KEY (building_id) REFERENCES building(building_id)" if with_constraints else ""
     fk_weather = ", FOREIGN KEY (site_id) REFERENCES site(site_id)" if with_constraints else ""
+    pk_history = ", PRIMARY KEY (site_id, timestamp)" if with_constraints else ""
+    fk_history = ", FOREIGN KEY (site_id) REFERENCES site(site_id)" if with_constraints else ""
 
     con = duckdb.connect(str(db_path))
     try:
@@ -58,6 +60,18 @@ def create_database(db_path: Path, *, with_constraints: bool = True) -> Path:
                 relative_humidity DOUBLE,
                 shortwave_radiation DOUBLE
                 {pk_weather}{fk_weather}
+            )
+        """)
+        # ERA5-Wetterhistorie (Referenzbasis für spätere Ersatzwetterverfahren).
+        # Gleiche Typen/Einheiten wie weather; Werte sind Pflicht (keine Lücken).
+        con.execute(f"""
+            CREATE TABLE weather_history (
+                site_id VARCHAR NOT NULL,
+                timestamp TIMESTAMPTZ NOT NULL,
+                air_temperature DOUBLE NOT NULL,
+                relative_humidity DOUBLE NOT NULL,
+                shortwave_radiation DOUBLE NOT NULL
+                {pk_history}{fk_history}
             )
         """)
     finally:

@@ -1,6 +1,6 @@
 {
-  "version": "20261113T110011Z-2f99189d5154",
-  "created_at_utc": "2026-11-13T11:00:11.932406+00:00",
+  "version": "20261203T083550Z-2f99189d5154",
+  "created_at_utc": "2026-12-03T08:35:50.524193+00:00",
   "parquet_file": "training_corpus.parquet",
   "rows": 2350896,
   "missing_consumption": 1793,
@@ -39,7 +39,129 @@
       "data/metadata.csv": "992d0b29f24f96ad4332bc4dbb534b7bdd7dd2689aad093f94e93068ecddca02",
       "data/raw/open_meteo/Fox/20261112T134659694282Z.raw.json": "0a323e6620cf144b7cd10ebc5e124644536d756ec3208613911712172da284d9"
     },
-    "git_commit": "a2b48822b0eba1bd2c663b9c993bc90e2a9811cd",
-    "git_uncommitted_changes": true
+    "git_commit": "8b3e29ee1a777ba1a448d2de9473319bdbbacfb8",
+    "git_uncommitted_changes": true,
+    "weather_history_archives": {
+      "1986": {
+        "path": "data/raw/open_meteo_history/Fox/1986/response.raw.json",
+        "sha256": "ebcaad445e6224c5c12093c1a973cb4b4c88f31226cb5cbd1fbae0240ceebeca"
+      },
+      "1987": {
+        "path": "data/raw/open_meteo_history/Fox/1987/response.raw.json",
+        "sha256": "02d5ec2b2fdc7cb43b66bc4fd4943246cc0eaa5e03cb12180cf7144a82ff6030"
+      },
+      "1988": {
+        "path": "data/raw/open_meteo_history/Fox/1988/response.raw.json",
+        "sha256": "0fb7396ce2c6685eea9a34405a74b50c7daf5d68723196e2fdb500dc56fd02e6"
+      },
+      "1989": {
+        "path": "data/raw/open_meteo_history/Fox/1989/response.raw.json",
+        "sha256": "0d02de8e44f34217596c11d1e727b2e42ba7d28a1e7706fdf6b184a4cfe056fc"
+      },
+      "1990": {
+        "path": "data/raw/open_meteo_history/Fox/1990/response.raw.json",
+        "sha256": "9780b4bbd55f89a3e68406f494765c78e1ffde1edcccb25e6a8ebff79c260084"
+      },
+      "1991": {
+        "path": "data/raw/open_meteo_history/Fox/1991/response.raw.json",
+        "sha256": "3096fcbc14e6eacd358293f8e058d7e98fe07274db6c50e831e04e954039fb0d"
+      },
+      "1992": {
+        "path": "data/raw/open_meteo_history/Fox/1992/response.raw.json",
+        "sha256": "114b15b9680ccb1eafab041c408b69d03b3cb95b1429ceb0f7ef311ae2dbb4d7"
+      },
+      "1993": {
+        "path": "data/raw/open_meteo_history/Fox/1993/response.raw.json",
+        "sha256": "cb95fd1074644c55435822e2c563a4c44193243b0eaf3c37e5b7cc5da6190fc1"
+      },
+      "1994": {
+        "path": "data/raw/open_meteo_history/Fox/1994/response.raw.json",
+        "sha256": "4c0d37690858032632347b74d9df23e28ac35c8587b1a036f4a69d4beec7cec6"
+      },
+      "1995": {
+        "path": "data/raw/open_meteo_history/Fox/1995/response.raw.json",
+        "sha256": "e1a1818a943474b991fa7a6f67e55ae8283a35fdd449551919fb5a6b01b3f62e"
+      },
+      "1996": {
+        "path": "data/raw/open_meteo_history/Fox/1996/response.raw.json",
+        "sha256": "afc672b9851507a219df016349747bea6b3c133855794e7862f425cb07a6cb2a"
+      },
+      "1997": {
+        "path": "data/raw/open_meteo_history/Fox/1997/response.raw.json",
+        "sha256": "eca743184d95d439358fc7796f1777e6a729d0f0979924fe36072df70ea40ace"
+      },
+      "1998": {
+        "path": "data/raw/open_meteo_history/Fox/1998/response.raw.json",
+        "sha256": "aeac82dfce1e9b13afe1e57876fa8ed7c7274593b39afb694b9f41ba722e0e5c"
+      },
+      "1999": {
+        "path": "data/raw/open_meteo_history/Fox/1999/response.raw.json",
+        "sha256": "d6daf5ec9406ce00e598337d06e9228e6cad66f5acd6396f44f518bc37755985"
+      },
+      "2000": {
+        "path": "data/raw/open_meteo_history/Fox/2000/response.raw.json",
+        "sha256": "b360b198951c410d24f692dba3e2bb31ad63194b4c08528543ae8269b5d3d64c"
+      },
+      "2001": {
+        "path": "data/raw/open_meteo_history/Fox/2001/response.raw.json",
+        "sha256": "663d3c70466f9dacc932fd923c8ab02e7806823f16db0b04a1494cea9893d349"
+      },
+      "2002": {
+        "path": "data/raw/open_meteo_history/Fox/2002/response.raw.json",
+        "sha256": "43d37d99a123377122acc3dd9fe429f2e6efd20ae347c37ba17024c51580b38b"
+      },
+      "2003": {
+        "path": "data/raw/open_meteo_history/Fox/2003/response.raw.json",
+        "sha256": "4f37a2744ade5753c1d7f71ba15dc8ee1de17ab50bf5ca5be7ede86a22765d68"
+      },
+      "2004": {
+        "path": "data/raw/open_meteo_history/Fox/2004/response.raw.json",
+        "sha256": "5195382f1bd02b326496b4f0f84741e693940cb679166b30efa9cbb390b3d30b"
+      },
+      "2005": {
+        "path": "data/raw/open_meteo_history/Fox/2005/response.raw.json",
+        "sha256": "9c7bb6570302aff561ca0860facce1752528a00f6eeb444d6b86891cbfaa5c00"
+      },
+      "2006": {
+        "path": "data/raw/open_meteo_history/Fox/2006/response.raw.json",
+        "sha256": "0911263d72c5c5e8aebd9f6b160e1a1abbc406d820c3621b5d45dcbacdd97788"
+      },
+      "2007": {
+        "path": "data/raw/open_meteo_history/Fox/2007/response.raw.json",
+        "sha256": "2258eb9637a7e52ff9590175ab0fa882d3ba503a40e28b683fa72a2227c55fe3"
+      },
+      "2008": {
+        "path": "data/raw/open_meteo_history/Fox/2008/response.raw.json",
+        "sha256": "d860a3d40d359994d41fec10cb519bf7ef2fb2823137c259061262f6919f63f1"
+      },
+      "2009": {
+        "path": "data/raw/open_meteo_history/Fox/2009/response.raw.json",
+        "sha256": "7baadbe58d7aaca7dc39faf6aeea1e720f69451c054db1a205a31939a591445d"
+      },
+      "2010": {
+        "path": "data/raw/open_meteo_history/Fox/2010/response.raw.json",
+        "sha256": "b57c7b927d8ca8c052eb8d832fa11d2fb4f1c56f3ad8db18e0428d018320cb85"
+      },
+      "2011": {
+        "path": "data/raw/open_meteo_history/Fox/2011/response.raw.json",
+        "sha256": "d82be19f2c8846dd54913a5fba4be7a1c52da23bf3e7d6d40a20bc1d8fad335b"
+      },
+      "2012": {
+        "path": "data/raw/open_meteo_history/Fox/2012/response.raw.json",
+        "sha256": "2b6729ce840ccd572ecb6fc420d24aa8a6fefe88d8a281403dfbff9a67d93860"
+      },
+      "2013": {
+        "path": "data/raw/open_meteo_history/Fox/2013/response.raw.json",
+        "sha256": "70e8a346830bac94b9564d08053e1ac96aa88e433f4e6d8959fede1734fb94f6"
+      },
+      "2014": {
+        "path": "data/raw/open_meteo_history/Fox/2014/response.raw.json",
+        "sha256": "18fa02b478d1e534d6cc170282ac527c568b17afb7bfd4fe48975dbb2468f1b9"
+      },
+      "2015": {
+        "path": "data/raw/open_meteo_history/Fox/2015/response.raw.json",
+        "sha256": "317e0a89c94a83ac0b74f60c664edefd4a9d8771dc6464266d088288bc5b74c5"
+      }
+    }
   }
 }

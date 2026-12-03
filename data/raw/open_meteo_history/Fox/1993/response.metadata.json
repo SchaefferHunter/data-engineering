@@ -1,0 +1,24 @@
+{
+  "site_id": "Fox",
+  "local_year": 1993,
+  "local_start": "1993-01-01T00:00:00",
+  "local_end_exclusive": "1994-01-01T00:00:00",
+  "utc_start": "1993-01-01T07:00:00+00:00",
+  "utc_end_exclusive": "1994-01-01T07:00:00+00:00",
+  "url": "https://archive-api.open-meteo.com/v1/archive?latitude=33.424425&longitude=-111.92814&start_date=1993-01-01&end_date=1994-01-01&hourly=temperature_2m&hourly=relative_humidity_2m&hourly=shortwave_radiation&models=era5&timezone=UTC",
+  "params": {
+    "latitude": 33.424425,
+    "longitude": -111.92814,
+    "start_date": "1993-01-01",
+    "end_date": "1994-01-01",
+    "hourly": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "shortwave_radiation"
+    ],
+    "models": "era5",
+    "timezone": "UTC"
+  },
+  "fetched_at": "2026-12-03T08:31:53.657994+00:00",
+  "sha256": "cb95fd1074644c55435822e2c563a4c44193243b0eaf3c37e5b7cc5da6190fc1"
+}

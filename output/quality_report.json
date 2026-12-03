@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-11-13T11:00:12.349422+00:00",
+  "generated_at_utc": "2026-12-03T08:35:51.113071+00:00",
   "site_id": "Fox",
   "time_assumption": {
     "source_utc_offset_hours": -7,
@@ -1878,5 +1878,58 @@
       "test": 1173840,
       "train": 1177056
     }
+  },
+  "weather_history": {
+    "source": "Open-Meteo Archive-API",
+    "weather_model": "ERA5 (Reanalyse, keine historische Vorhersage)",
+    "rows_in_database": 262968,
+    "site_id": "Fox",
+    "local_period": {
+      "start": "1986-01-01 00:00:00",
+      "end_exclusive": "2016-01-01 00:00:00"
+    },
+    "utc_period": {
+      "start": "1986-01-01T07:00:00+00:00",
+      "last_timestamp": "2016-01-01T06:00:00+00:00",
+      "end_exclusive": "2016-01-01T07:00:00+00:00"
+    },
+    "years": 30,
+    "expected_hours": 262968,
+    "actual_hours": 262968,
+    "missing_values": {
+      "air_temperature": 0,
+      "relative_humidity": 0,
+      "shortwave_radiation": 0
+    },
+    "duplicates": 0,
+    "missing_hours": 0,
+    "unexpected_hours": 0,
+    "min": {
+      "air_temperature": -5.4,
+      "relative_humidity": 2.0,
+      "shortwave_radiation": 0.0
+    },
+    "max": {
+      "air_temperature": 49.0,
+      "relative_humidity": 100.0,
+      "shortwave_radiation": 1083.0
+    },
+    "corpus_start_utc": "2016-01-01T07:00:00+00:00",
+    "checks": {
+      "archive_integrity_sha256": true,
+      "archive_provenance": true,
+      "archive_completeness": true,
+      "utc_timestamps": true,
+      "numeric_types": true,
+      "finite_values": true,
+      "site_reference": true,
+      "no_missing_values": true,
+      "no_duplicates": true,
+      "humidity_0_to_100": true,
+      "radiation_non_negative": true,
+      "complete_hour_grid": true,
+      "no_overlap_with_corpus": true
+    },
+    "archives_verified": 30
   }
 }

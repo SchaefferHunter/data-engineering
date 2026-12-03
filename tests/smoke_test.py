@@ -1,16 +1,26 @@
 """Kleiner Integrations-/Abbruchtest mit 1 synthetischen Fox-Gebäude.
 
-Aufruf im Projektroot: python tests/smoke_test.py
+Aufruf im Projektroot: python -m tests.smoke_test
 Die Dateien werden in einem temporären Verzeichnis erstellt.
+Teil 2 prüft die Erweiterung um eine synthetische 30-Jahres-Wetterhistorie.
 """
 
+import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import duckdb
 import pandas as pd
 
-from src.config import study_window_utc, EXPECTED_HOURS
+from src.config import (
+    HISTORY_LOCAL_END,
+    HISTORY_LOCAL_START,
+    expected_hours,
+    local_window_utc,
+    study_window_utc,
+    EXPECTED_HOURS,
+)
+from src.load.export import export_parquet
 from src.load.pipeline import rebuild_database
 
 
@@ -62,6 +72,88 @@ def main():
         assert after == before, "Die veröffentlichte DB wurde bei Fehler verändert"
         assert not list(target.parent.glob("*.building.duckdb")), "Stagingdatei übrig"
         print("OK: Neuaufbau erfolgreich; Abbruch erhält alte DB und entfernt Staging")
+
+    weather_history_part(sites, buildings, energy, weather)
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def weather_history_part(sites, buildings, energy, weather):
+    """Neuaufbau mit synthetischer 30-Jahres-Historie (Abschnitt 10.2)."""
+    start, end = local_window_utc("Fox", HISTORY_LOCAL_START, HISTORY_LOCAL_END)
+    stamps = pd.date_range(start, end, freq="h", inclusive="left")
+    hours = expected_hours(start, end)
+    assert len(stamps) == hours == 262_968
+    history = pd.DataFrame({
+        "site_id": "Fox", "timestamp": stamps,
+        "air_temperature": 15.0, "relative_humidity": 50.0, "shortwave_radiation": 100.0,
+    })
+
+    with TemporaryDirectory() as temp:
+        without = Path(temp) / "ohne" / "energy.duckdb"
+        target = Path(temp) / "mit" / "energy.duckdb"
+        rebuild_database(sites, buildings, energy, weather, target_path=without)
+        counts = rebuild_database(
+            sites, buildings, energy, weather, target_path=target, weather_history=history
+        )
+        assert counts["weather_history"] == hours, counts
+
+        with duckdb.connect(str(target), read_only=True) as con:
+            con.execute("SET TimeZone='UTC'")
+            schema = con.execute("""
+                SELECT column_name, data_type, is_nullable
+                FROM information_schema.columns
+                WHERE table_name = 'weather_history' ORDER BY ordinal_position
+            """).fetchall()
+            constraints = {
+                row[0] for row in con.execute("""
+                    SELECT constraint_type FROM duckdb_constraints()
+                    WHERE table_name = 'weather_history'
+                """).fetchall()
+            }
+            # Vergleich in SQL (keine Rückgabe von TIMESTAMPTZ nach Python nötig)
+            overlapping = con.execute(
+                "SELECT COUNT(*) FROM weather_history WHERE timestamp >= CAST(? AS TIMESTAMPTZ)",
+                [study_window_utc("Fox")[0].isoformat()],
+            ).fetchone()[0]
+        assert schema == [
+            ("site_id", "VARCHAR", "NO"),
+            ("timestamp", "TIMESTAMP WITH TIME ZONE", "NO"),
+            ("air_temperature", "DOUBLE", "NO"),
+            ("relative_humidity", "DOUBLE", "NO"),
+            ("shortwave_radiation", "DOUBLE", "NO"),
+        ], schema
+        assert {"PRIMARY KEY", "FOREIGN KEY"} <= constraints, constraints
+        assert overlapping == 0, overlapping
+
+        # Bestehende Korpuserstellung unverändert: Export mit und ohne
+        # Historie muss byte-identisch sein.
+        export_without = export_parquet(without)
+        export_with = export_parquet(target)
+        assert export_with["sha256"] == export_without["sha256"]
+        assert sha256(Path(export_with["path"])) == sha256(Path(export_without["path"]))
+
+        # Fehler in der Historie: veröffentlichte DB bleibt unverändert.
+        before = sha256(target)
+        bad_history = history.copy()
+        bad_history.loc[10, "relative_humidity"] = 150.0
+        try:
+            rebuild_database(
+                sites, buildings, energy, weather,
+                target_path=target, weather_history=bad_history,
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Ungültige Wetterhistorie wurde akzeptiert")
+        assert sha256(target) == before, "Veröffentlichte DB wurde bei Fehler verändert"
+        assert not list(target.parent.glob("*.building.duckdb")), "Stagingdatei übrig"
+        print(
+            f"OK: Wetterhistorie {hours} Zeilen, Schema/PK/FK korrekt, Export unverändert, "
+            "fehlerhafte Historie lässt veröffentlichte DB unverändert"
+        )
 
 
 if __name__ == "__main__":

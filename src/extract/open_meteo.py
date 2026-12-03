@@ -6,6 +6,12 @@ import hashlib
 from pathlib import Path
 from datetime import datetime, timezone
 
+# Gemeinsame Abrufparameter für Korpus-Wetter und Wetterhistorie.
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+HOURLY_VARIABLES = ("temperature_2m", "relative_humidity_2m", "shortwave_radiation")
+WEATHER_MODEL = "era5"
+API_TIMEZONE = "UTC"
+
 
 def extract_weather(
     latitude: float,
@@ -16,20 +22,16 @@ def extract_weather(
     site_id: str
 ) -> Path:
 
-    url = "https://archive-api.open-meteo.com/v1/archive"
+    url = ARCHIVE_URL
 
     params = {
         "latitude": latitude,
         "longitude": longitude,
         "start_date": start_date,
         "end_date": end_date,
-        "hourly": [
-            "temperature_2m",
-            "relative_humidity_2m",
-            "shortwave_radiation"
-        ],
-        "models": "era5",
-        "timezone": "UTC"
+        "hourly": list(HOURLY_VARIABLES),
+        "models": WEATHER_MODEL,
+        "timezone": API_TIMEZONE
     }
 
     # 1. API-Anfrage

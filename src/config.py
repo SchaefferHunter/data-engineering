@@ -10,6 +10,10 @@ SITE_CONFIG = {
     "Fox": {
         "source_utc_offset_hours": -7,       # angenommene feste Quellzeit
         "iana_timezone": "America/Phoenix", # lokale Kalendermerkmale
+        # Koordinaten der Open-Meteo-Abrufe; identisch zum archivierten
+        # Korpus-Wetterabruf (data/raw/open_meteo/Fox/*.metadata.json).
+        "latitude": 33.424425,
+        "longitude": -111.92814,
     },
     "Hog": {
         "source_utc_offset_hours": -6,       # Arbeitshypothese: feste CST-Zeit
@@ -33,3 +37,47 @@ def study_window_utc(site_id: str) -> tuple[pd.Timestamp, pd.Timestamp]:
     end = pd.Timestamp(LOCAL_END, tz="UTC") - pd.Timedelta(hours=offset)
     assert len(pd.date_range(start, end, freq="h")) == EXPECTED_HOURS
     return start, end
+
+
+# ---------------------------------------------------------------------------
+# Historischer Wetter-Referenzzeitraum (ERA5) für spätere Ersatzwetterverfahren.
+# Lokale Kalenderzeit des Standorts, halboffen: [Beginn, Ende).
+# 30 Jahre in Anlehnung an die Dauer klimatologischer Normalperioden
+# (WMO-No. 1203); endet unmittelbar vor dem Korpuszeitraum 2016-2017.
+# Muss auf ganzen Kalenderjahren liegen (ein Archiv je Jahr).
+HISTORY_LOCAL_START = "1986-01-01 00:00:00"
+HISTORY_LOCAL_END = "2016-01-01 00:00:00"   # exklusiv
+
+
+def local_window_utc(
+    site_id: str, local_start: str, local_end: str
+) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """Halboffenes UTC-Fenster [Beginn, Ende) zu einem lokalen Zeitraum.
+
+    Lokale Zeit ist die feste Quellzeit des Standorts (ohne Sommerzeit):
+    UTC = lokale Zeit - Versatz, z. B. Fox 00:00 lokal -> 07:00 UTC.
+    """
+    if site_id not in SITE_CONFIG:
+        raise ValueError(f"Keine Quellzeit-Konfiguration für Standort {site_id!r}")
+    offset = pd.Timedelta(hours=SITE_CONFIG[site_id]["source_utc_offset_hours"])
+    start = pd.Timestamp(local_start, tz="UTC") - offset
+    end = pd.Timestamp(local_end, tz="UTC") - offset
+    if end <= start:
+        raise ValueError(f"Leerer Zeitraum: {local_start} bis {local_end}")
+    return start, end
+
+
+def expected_hours(start: pd.Timestamp, end: pd.Timestamp) -> int:
+    """Anzahl voller Stunden im halboffenen Intervall [start, end)."""
+    return int((end - start) / pd.Timedelta(hours=1))
+
+
+def history_years(local_start: str, local_end: str) -> list[int]:
+    """Lokale Kalenderjahre des Referenzzeitraums (ein Archiv je Jahr)."""
+    start, end = pd.Timestamp(local_start), pd.Timestamp(local_end)
+    for name, value in (("Beginn", start), ("Ende", end)):
+        if (value.month, value.day, value.hour, value.minute) != (1, 1, 0, 0):
+            raise ValueError(f"{name} des Referenzzeitraums muss der 01.01. 00:00 sein")
+    if end.year <= start.year:
+        raise ValueError("Referenzzeitraum muss mindestens ein Jahr umfassen")
+    return list(range(start.year, end.year))

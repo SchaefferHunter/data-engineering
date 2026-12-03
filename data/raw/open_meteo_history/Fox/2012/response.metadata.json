@@ -1,0 +1,24 @@
+{
+  "site_id": "Fox",
+  "local_year": 2012,
+  "local_start": "2012-01-01T00:00:00",
+  "local_end_exclusive": "2013-01-01T00:00:00",
+  "utc_start": "2012-01-01T07:00:00+00:00",
+  "utc_end_exclusive": "2013-01-01T07:00:00+00:00",
+  "url": "https://archive-api.open-meteo.com/v1/archive?latitude=33.424425&longitude=-111.92814&start_date=2012-01-01&end_date=2013-01-01&hourly=temperature_2m&hourly=relative_humidity_2m&hourly=shortwave_radiation&models=era5&timezone=UTC",
+  "params": {
+    "latitude": 33.424425,
+    "longitude": -111.92814,
+    "start_date": "2012-01-01",
+    "end_date": "2013-01-01",
+    "hourly": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "shortwave_radiation"
+    ],
+    "models": "era5",
+    "timezone": "UTC"
+  },
+  "fetched_at": "2026-12-03T08:33:39.775667+00:00",
+  "sha256": "2b6729ce840ccd572ecb6fc420d24aa8a6fefe88d8a281403dfbff9a67d93860"
+}

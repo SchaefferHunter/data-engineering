@@ -3,6 +3,10 @@
 Aus dem Projektverzeichnis starten, zum Beispiel:
 python main.py --site Fox --weather-raw data/raw/open_meteo/Fox/<abruf>.raw.json
 
+Die ERA5-Wetterhistorie wird aus data/raw/open_meteo_history/<Standort>/
+gelesen (vorher separat abrufen: python -m src.extract.open_meteo_history).
+main.py führt selbst keine API-Aufrufe aus.
+
 Jeder Lauf schreibt ein Protokoll nach output/logs/ – auch im Fehlerfall.
 """
 
@@ -18,13 +22,16 @@ from time import perf_counter
 import pandas as pd
 
 from src.config import SITE_CONFIG
+from src.extract.open_meteo_history import HISTORY_ROOT
 from src.load.export import export_parquet
 from src.load.pipeline import rebuild_database
 from src.transform.buildings import transform_buildings
 from src.transform.electricity import transform_electricity
 from src.transform.sites import transform_sites
 from src.transform.weather import transform_weather
+from src.transform.weather_history import read_weather_history
 from src.validation.report import create_quality_report
+from src.validation.weather_history import validate_weather_history
 from src.validation.quality import (
     check_completeness,
     validate_weather,
@@ -138,7 +145,35 @@ def prepare(site_id: str, raw_path: Path) -> dict:
     }
 
 
-def run(site_id: str, raw_path: Path) -> None:
+def prepare_weather_history(site_id: str, raw_path: Path, history_dir: Path) -> tuple:
+    """Wetterhistorie aus dem Archiv lesen und vollständig validieren (H1-H12)."""
+    # Koordinaten der Historie (Konfiguration) müssen denen des
+    # Korpus-Wetterabrufs entsprechen, damit beide denselben Ort beschreiben.
+    corpus_params = json.loads(
+        raw_path.with_name(raw_path.name.replace(".raw.json", ".metadata.json"))
+        .read_text(encoding="utf-8")
+    )["params"]
+    config = SITE_CONFIG[site_id]
+    if (corpus_params["latitude"], corpus_params["longitude"]) != (
+        config.get("latitude"), config.get("longitude")
+    ):
+        raise ValueError("Koordinaten in SITE_CONFIG weichen vom Korpus-Wetterabruf ab.")
+
+    history, archives = read_weather_history(site_id, history_dir)  # Archivprüfung je Jahr
+    log.info("Wetterhistorie: %d Jahresarchive geprüft (SHA-256, Parameter) – OK", len(archives))
+    summary = validate_weather_history(history, site_id=site_id, archives=archives)
+    # Archivintegrität und Herkunft wurden je Jahr in read_weather_history geprüft.
+    summary["archives_verified"] = len(archives)
+    summary["checks"] = {
+        "archive_integrity_sha256": True,
+        "archive_provenance": True,
+        **summary["checks"],
+    }
+    log.info("Wetterhistorie: alle Qualitätsprüfungen bestanden %s", summary["checks"])
+    return history, archives, summary
+
+
+def run(site_id: str, raw_path: Path, history_dir: Path) -> None:
     started = perf_counter()
 
     # Herkunft vor jeder Verarbeitung festhalten (Manifest + Protokoll)
@@ -159,9 +194,22 @@ def run(site_id: str, raw_path: Path) -> None:
     data = prepare(site_id, raw_path)
     log.info("Gebäudeauswahl: %d / %d", len(data["selected_ids"]), len(data["building_ids"]))
 
+    history, archives, history_summary = prepare_weather_history(site_id, raw_path, history_dir)
+    provenance["weather_history_archives"] = {
+        str(a["year"]): {
+            "path": a["path"].resolve().relative_to(ROOT).as_posix(),
+            "sha256": a["sha256"],
+        }
+        for a in archives
+    }
+
     # Load: DB wird vorläufig neu aufgebaut und nur nach Erfolg ersetzt
-    counts = rebuild_database(data["sites"], data["buildings"], data["energy"], data["weather"])
+    counts = rebuild_database(
+        data["sites"], data["buildings"], data["energy"], data["weather"],
+        weather_history=history,
+    )
     log.info("DuckDB neu aufgebaut: %s", counts)
+    log.info("weather_history: %d Zeilen geladen", counts["weather_history"])
 
     # Export: eigene vorläufige Parquet-Datei, nach Prüfung ersetzt
     db_path = ROOT / "corpus" / "energy.duckdb"
@@ -170,7 +218,8 @@ def run(site_id: str, raw_path: Path) -> None:
              export_result["rows"], export_result["split_counts"], export_result["sha256"])
 
     quality_report = create_quality_report(
-        db_path, data["selection"], data["quality"], data["coverage"], export_result
+        db_path, data["selection"], data["quality"], data["coverage"], export_result,
+        weather_history=history_summary,
     )
     log.info("Qualitätsbericht: %s", quality_report)
     log.info("Lauf erfolgreich in %.1f s", perf_counter() - started)
@@ -195,18 +244,30 @@ def main() -> None:
         "--weather-raw", required=True, type=Path,
         help="Pfad zur archivierten Open-Meteo-*.raw.json-Datei",
     )
+    parser.add_argument(
+        "--weather-history-dir", type=Path, default=None,
+        help="Ordner der ERA5-Jahresarchive (Standard: data/raw/open_meteo_history/<site>)",
+    )
     args = parser.parse_args()
     raw_path = args.weather_raw
     if not raw_path.is_absolute():
         raw_path = ROOT / raw_path
+    history_dir = args.weather_history_dir or HISTORY_ROOT / args.site
+    if not history_dir.is_absolute():
+        history_dir = ROOT / history_dir
 
     log_path = setup_logging()
-    log.info("Start: site=%s weather_raw=%s", args.site, args.weather_raw)
+    log.info("Start: site=%s weather_raw=%s weather_history=%s",
+             args.site, args.weather_raw, history_dir)
     try:
-        run(args.site, raw_path.resolve())
+        run(args.site, raw_path.resolve(), history_dir.resolve())
     except Exception:
-        # Abbruch protokollieren; veröffentlichte Dateien bleiben unverändert.
-        log.exception("Lauf abgebrochen – veröffentlichte Dateien unverändert")
+        # Datenbank, Export und Bericht werden jeweils nur nach erfolgreicher
+        # Prüfung ersetzt; Schritte nach dem Fehler wurden nicht ausgeführt.
+        log.exception(
+            "Lauf abgebrochen – nur bis zum Fehler erfolgreich abgeschlossene "
+            "Schritte wurden veröffentlicht (siehe Protokoll oben)"
+        )
         raise
     finally:
         log.info("Protokoll: %s", log_path.relative_to(ROOT).as_posix())

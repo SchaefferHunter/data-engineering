@@ -13,6 +13,7 @@ from src.load.sites import load_sites
 from src.load.buildings import load_buildings
 from src.load.energy import load_energy
 from src.load.weather import load_weather
+from src.load.weather_history import load_weather_history
 
 
 def _new_staging_path(target: Path) -> Path:
@@ -92,28 +93,50 @@ def _populate_and_verify(
     weather: pd.DataFrame,
     *,
     with_constraints: bool,
+    weather_history: pd.DataFrame | None = None,
 ) -> dict[str, int]:
     create_database(stage, with_constraints=with_constraints)
     load_sites(stage, sites)
     load_buildings(stage, buildings)
     load_energy(stage, energy)
     load_weather(stage, weather)
+    if weather_history is not None:
+        load_weather_history(stage, weather_history)
 
     con = duckdb.connect(str(stage))
     try:
         con.execute("SET TimeZone = 'UTC'")
-        counts = {
-            name: con.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
-            for name in ("site", "building", "energy", "weather")
-        }
+        tables = ["site", "building", "energy", "weather"]
         expected = {
             "site": len(sites),
             "building": len(buildings),
             "energy": len(energy),
             "weather": len(weather),
         }
+        if weather_history is not None:
+            tables.append("weather_history")
+            expected["weather_history"] = len(weather_history)
+        counts = {
+            name: con.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
+            for name in tables
+        }
         if counts != expected:
             raise ValueError(f"Nachprüfung fehlgeschlagen: ist={counts}, soll={expected}")
+        if weather_history is not None:
+            # Zeitliche Trennung im Zielsystem: Jede Historienstunde muss vor
+            # der ersten Korpus-Wetterstunde desselben Standorts liegen.
+            overlap = con.execute("""
+                SELECT COUNT(*)
+                FROM weather_history AS h
+                JOIN (SELECT site_id, MIN(timestamp) AS first_ts
+                      FROM weather GROUP BY site_id) AS w
+                  ON h.site_id = w.site_id
+                WHERE h.timestamp >= w.first_ts
+            """).fetchone()[0]
+            if overlap:
+                raise ValueError(
+                    f"weather_history überschneidet sich mit weather ({overlap} Stunden)"
+                )
         # Checkpoint synchronisiert evtl. verbliebene WAL-Daten in die DB-Datei.
         con.execute("CHECKPOINT")
     finally:
@@ -129,8 +152,14 @@ def rebuild_database(
     *,
     target_path: Path | None = None,
     with_constraints: bool = True,
+    weather_history: pd.DataFrame | None = None,
 ) -> dict[str, int]:
-    """Nur nach komplett erfolgreichem Neuaufbau die bisherige DB ersetzen."""
+    """Nur nach komplett erfolgreichem Neuaufbau die bisherige DB ersetzen.
+
+    weather_history: optionale, validierte ERA5-Historie. Sie wird in
+    dieselbe Stagingdatei geladen und mit veröffentlicht; ein Fehler darin
+    lässt die bisherige Datenbank unverändert.
+    """
     if target_path is None:
         target_path = Path(__file__).resolve().parents[2] / "corpus" / "energy.duckdb"
     target = Path(target_path)
@@ -143,7 +172,8 @@ def rebuild_database(
         )
         counts = _populate_and_verify(
             stage, sites, buildings, energy_trimmed, weather_trimmed,
-            with_constraints=with_constraints
+            with_constraints=with_constraints,
+            weather_history=weather_history,
         )
         # Keine DB-Verbindungen mehr offen halten; auch nicht auf target.
         # Bei Fehlschlag (z. B. Windows-Dateisperre) bleibt target unverändert.

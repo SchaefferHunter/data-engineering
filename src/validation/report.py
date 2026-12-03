@@ -25,6 +25,7 @@ def create_quality_report(
     export_result: dict,
     *,
     output_path: Path | None = None,
+    weather_history: dict | None = None,
 ) -> dict:
     """Erzeugt output/quality_report.json nach einem erfolgreichen Export."""
     db_path = Path(db_path).resolve()
@@ -212,6 +213,19 @@ def create_quality_report(
         value = weather_coverage[key]
         report["weather"][key] = len(value) if isinstance(value, (list, tuple, set)) else int(value)
 
+    if weather_history is not None:
+        # Zeilenzahl zusätzlich aus der veröffentlichten Datenbank bestätigen.
+        with duckdb.connect(str(db_path), read_only=True) as con:
+            history_rows = con.execute("SELECT COUNT(*) FROM weather_history").fetchone()[0]
+        if history_rows != weather_history["expected_hours"]:
+            raise ValueError("weather_history: Zeilenzahl in der Datenbank weicht ab.")
+        report["weather_history"] = {
+            "source": "Open-Meteo Archive-API",
+            "weather_model": "ERA5 (Reanalyse, keine historische Vorhersage)",
+            "rows_in_database": int(history_rows),
+            **weather_history,
+        }
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = output_path.with_name(f".{output_path.stem}.{uuid4().hex}.tmp.json")
     try:
@@ -231,4 +245,7 @@ def create_quality_report(
         "weakest_building": building_details[0]["building_id"],
         "zero_values": int(zero_total),
         "buildings_with_long_zero_runs": len(long_zero_buildings),
+        "weather_history_rows": (
+            report["weather_history"]["rows_in_database"] if weather_history else None
+        ),
     }
