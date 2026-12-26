@@ -288,19 +288,6 @@ Vorhersagen; ihr Analog-Suchfenster nutzt vergangene ERA5-Werte und
 simuliert damit zeitnah verfügbare Beobachtungen. Ein ausführliches
 Betriebskonzept steht in [`docs/betriebskonzept.md`](docs/betriebskonzept.md).
 
-## Bezug zu Design Science Research und den vier Vs
-
-Das Artefakt ist die Datenpipeline samt Korpus und Fallback-Steuerung. Es
-wurde iterativ entwickelt (Korpus → Wetterhistorie → Ersatzprognosen →
-Day-Ahead-Korpus und Fallback), jede Iteration mit festgelegten
-Abnahmekriterien, Tests und Rückwärtskompatibilitätsnachweis
-(byte-identischer Referenzexport). Evaluiert wurden die Datenqualität und die
-Wetter-Ersatzprognosen – nicht die Lastprognose. Relevant sind vor allem
-**Veracity** (Zeitzonen, Lücken, Nullphasen, Reanalyse vs. Vorhersage,
-Leckage), **Variety** (CSV, mehrere JSON-Quellen und Wettermodelle) und
-**Velocity** in der operativen Bereitstellung (ERA5-Verzug, IFS ohne Verzug);
-**Volume** ist mit rund 2,35 Mio. Zeilen je Tabelle unkritisch.
-
 ## Ausführung
 
 ```bash
